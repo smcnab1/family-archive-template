@@ -22,6 +22,8 @@ export function kvStore(kv) {
 }
 
 export function withStorage(env) {
+  // A public demo must never read stored files, even if a real bucket is bound by mistake.
+  if (isPublicDemo(env)) return { ...env, BUCKET: null, KV_BUCKET: null }
   if (!env.KV_BUCKET) return env
   return new Proxy(env, { get: (target, prop) => prop === 'BUCKET' ? kvStore(target.KV_BUCKET) : Reflect.get(target, prop) })
 }
@@ -30,15 +32,19 @@ export const isPublicDemo = env => String(env.PUBLIC_DEMO).toLowerCase() === 'tr
 
 // With SHARED_ARCHIVE_ID set, every allowed account reads and edits the same archive.
 // Without it, each signed-in account keeps its own edits, as before.
+// The ID is used unchanged so existing rows and media keep their keys. Account IDs start with https://.
 export function archiveOwner(env, user) {
-  const shared = env.SHARED_ARCHIVE_ID?.trim()
-  return shared ? 'shared/' + shared : user
+  if (isPublicDemo(env)) return 'public-demo'
+  return env.SHARED_ARCHIVE_ID?.trim() || user
 }
 
-// The base tree: KV key archive/base when present, otherwise the built-in fictional sample.
-export async function loadArchive(env) {
+const empty = { people: {}, relationships: [], library: [], related: {}, transcriptions: {}, branches: [], townRefs: {}, placeNotes: {}, logbook: [] }
+
+// The base tree: KV key archive/base when present, otherwise the fictional sample, or an empty tree with sampleData off.
+export async function loadArchive(env, sampleData = true) {
+  if (isPublicDemo(env)) return sample
   const object = env.BUCKET ? await env.BUCKET.get(BASE_KEY) : null
-  if (!object) return sample
+  if (!object) return sampleData ? sample : empty
   const data = JSON.parse(await new Response(object.body).text())
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Archive base is not an object.')
   return data
@@ -52,10 +58,12 @@ const fileTypes = {
 export function fileKey(pathname) {
   let path
   try { path = decodeURIComponent(pathname.slice('/data/'.length)) } catch { return null }
-  if (!path || path.length > 512 || path.includes('\\') || path.includes('\0')) return null
+  if (!path || path.includes('\\') || path.includes('\0')) return null
   const parts = path.split('/')
   if (parts.some(part => !part || part === '.' || part === '..')) return null
-  return 'files/' + path
+  const key = 'files/' + path
+  // KV rejects keys over 512 bytes.
+  return new TextEncoder().encode(key).length > 512 ? null : key
 }
 
 // GET /data/<path> serves a stored source or image from files/<path>.

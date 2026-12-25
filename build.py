@@ -55,6 +55,6 @@ manifest.update(name=config['siteTitle'], short_name=config['familyName'],
 (assets / 'manifest.webmanifest').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
 copyfile('assets/icon.svg', assets / 'icon.svg')
 Path('dist/site.js').write_text(
-    f'export const page = {js(page)};\nexport const scriptHash = {js(digest)};\n',
-    encoding='utf-8'
+    f'export const page = {js(page)};\nexport const scriptHash = {js(digest)};\n'
+    f'export const sampleData = {js(config["features"]["sampleData"])};\n', encoding='utf-8'
 )

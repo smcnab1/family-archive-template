@@ -1,6 +1,6 @@
 import { accessIdentity } from './access.js'
 import { api, methodError, missing, privateHeaders, problem, reply, sha256 } from './api.js'
-import { page, scriptHash } from './dist/site.js'
+import { page, sampleData, scriptHash } from './dist/site.js'
 import { archiveOwner, isPublicDemo, loadArchive, serveFile, withStorage } from './storage.js'
 
 export async function serve(request, env, user) {
@@ -14,7 +14,7 @@ export async function serve(request, env, user) {
     if (request.method !== 'GET') return methodError()
     const namespace = await sha256(new TextEncoder().encode(owner))
     try {
-      const archive = await loadArchive(env)
+      const archive = await loadArchive(env, sampleData)
       return reply({ ...archive, namespace, attachments: Boolean(env.BUCKET), readOnly })
     } catch {
       return problem(503, 'Archive storage unavailable. Keep a local copy and retry.')

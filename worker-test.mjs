@@ -33,8 +33,10 @@ test('The assembled Worker verifies Access and guards page, assets and storage',
     return worker.fetch(new Request(url + path, { ...options, headers }), bindings)
   }
   try {
-    for (const path of ['/', '/icon.svg', '/manifest.webmanifest', '/api/archive', '/api/state', '/api/history']) {
-      assert.equal((await run(path)).status, 403)
+    for (const path of ['/', '/icon.svg', '/manifest.webmanifest', '/api/archive', '/api/state', '/api/history', '/api/media/' + 'a'.repeat(64), '/data/x', '/unknown']) {
+      for (const PUBLIC_DEMO of [undefined, '', 'false', false]) {
+        assert.equal((await run(path, null, {}, { ...env, PUBLIC_DEMO })).status, 403)
+      }
     }
     for (const invalid of ['broken', await sign({ address:'other@example.test' }), await sign({ subject:'' }),
       await sign({ key:otherKey }), await sign({ aud:'different-app' }), await sign({ iss:'https://other.cloudflareaccess.com' }),
@@ -55,7 +57,8 @@ test('The assembled Worker verifies Access and guards page, assets and storage',
     new Function(code)
     const { namespace, attachments, readOnly, ...archive } = await (await run('/api/archive', token)).json()
     assert.equal(readOnly, false)
-    assert.deepEqual(archive, JSON.parse(readFileSync('sample-data/archive.json')))
+    if (config.features.sampleData) assert.deepEqual(archive, JSON.parse(readFileSync('sample-data/archive.json')))
+    else assert.deepEqual([archive.people, archive.relationships, archive.library], [{}, [], []])
     assert.equal(attachments, true)
     assert.equal((await run('/data/archive.json', token)).status, 404)
     for (const path of ['/icon.svg', '/manifest.webmanifest']) {

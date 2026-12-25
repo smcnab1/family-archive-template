@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
+import { fileKey } from '../storage.js'
 
 const args = process.argv.slice(2)
 const flag = name => args.includes('--' + name)
@@ -69,6 +70,8 @@ const files = filesDir ? walk(filesDir).map(full => {
 }) : []
 const tooBig = files.filter(f => f.size > 25 * 1024 * 1024)
 if (tooBig.length) throw new Error('KV values are limited to 25 MiB: ' + tooBig.map(f => f.path).join(', '))
+const unservable = files.filter(f => fileKey('/data/' + encodeURIComponent(f.path)) !== 'files/' + f.path)
+if (unservable.length) throw new Error('These file names cannot be served, rename them first: ' + unservable.map(f => f.path).join(', '))
 const present = new Set(files.map(f => f.path))
 const byName = new Map()
 for (const f of files) {
