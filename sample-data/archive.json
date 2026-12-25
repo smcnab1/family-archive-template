@@ -1,0 +1,231 @@
+{
+  "people": {
+    "s": {
+      "name": "Tavi Example",
+      "born": "2002",
+      "died": "",
+      "place": "Lanternfen",
+      "parents": [
+        "a",
+        "co"
+      ],
+      "refs": [],
+      "story": "Tavi designs kites for the Lanternfen wind festival.",
+      "grade": "Family"
+    },
+    "a": {
+      "name": "Oriel Example",
+      "born": "1974",
+      "died": "",
+      "place": "Lanternfen",
+      "parents": [
+        "g",
+        "lumen"
+      ],
+      "refs": [
+        "SAMPLE1"
+      ],
+      "story": "Oriel runs a workshop that repairs wind chimes.",
+      "grade": "Family"
+    },
+    "co": {
+      "name": "Danor Example",
+      "born": "1971",
+      "died": "",
+      "place": "Brindlequay",
+      "parents": [
+        "reed",
+        "ivar"
+      ],
+      "refs": [],
+      "story": "Danor mapped the footpaths around Brindlequay.",
+      "grade": "Family"
+    },
+    "g": {
+      "name": "Mera Example",
+      "born": "1946",
+      "died": "2015",
+      "place": "Wispbarrow",
+      "parents": [
+        null,
+        null
+      ],
+      "refs": [
+        "SAMPLE2"
+      ],
+      "story": "Mera kept a notebook of the birds that visited the garden.",
+      "grade": "Family"
+    },
+    "lumen": {
+      "name": "Venn Example",
+      "born": "1948",
+      "died": "",
+      "place": "Wispbarrow",
+      "parents": [
+        null,
+        null
+      ],
+      "refs": [],
+      "story": "Venn built the first market stall with a folding roof.",
+      "grade": "Family"
+    },
+    "reed": {
+      "name": "Kel Example",
+      "born": "1941",
+      "died": "2012",
+      "place": "Brindlequay",
+      "parents": [
+        null,
+        null
+      ],
+      "refs": [],
+      "story": "Kel wrote and performed short plays at the harbour hall.",
+      "grade": "Family"
+    },
+    "ivar": {
+      "name": "Ivara Example",
+      "born": "1945",
+      "died": "",
+      "place": "Brindlequay",
+      "parents": [
+        null,
+        null
+      ],
+      "refs": [],
+      "story": "Ivara painted signs for the harbour shops.",
+      "grade": "Family"
+    }
+  },
+  "relationships": [
+    {
+      "type": "parent",
+      "to": "a",
+      "tentative": false,
+      "refs": [],
+      "assessment": "Fictional family relationship.",
+      "from": "s"
+    },
+    {
+      "type": "parent",
+      "to": "co",
+      "tentative": false,
+      "refs": [],
+      "assessment": "Fictional family relationship.",
+      "from": "s"
+    },
+    {
+      "type": "parent",
+      "to": "g",
+      "tentative": false,
+      "refs": [],
+      "assessment": "Fictional family relationship.",
+      "from": "a"
+    },
+    {
+      "type": "parent",
+      "to": "lumen",
+      "tentative": false,
+      "refs": [],
+      "assessment": "Fictional family relationship.",
+      "from": "a"
+    },
+    {
+      "type": "parent",
+      "to": "reed",
+      "tentative": false,
+      "refs": [],
+      "assessment": "Fictional family relationship.",
+      "from": "co"
+    },
+    {
+      "type": "parent",
+      "to": "ivar",
+      "tentative": false,
+      "refs": [],
+      "assessment": "Fictional family relationship.",
+      "from": "co"
+    },
+    {
+      "type": "partner",
+      "to": "co",
+      "tentative": false,
+      "refs": [],
+      "assessment": "Fictional family relationship.",
+      "from": "a"
+    },
+    {
+      "type": "granddaughter",
+      "to": "g",
+      "tentative": false,
+      "refs": [],
+      "assessment": "Fictional family relationship.",
+      "from": "s"
+    }
+  ],
+  "library": [
+    {
+      "id": "SAMPLE1",
+      "year": 1974,
+      "title": "Lanternfen welcome register",
+      "grade": "Family",
+      "source": "Fictional town register",
+      "ref": "EX-001",
+      "detail": "A made-up entry for Oriel Example.",
+      "persons": [
+        "a"
+      ]
+    },
+    {
+      "id": "SAMPLE2",
+      "year": 1997,
+      "title": "Wispbarrow garden notebook",
+      "grade": "Family account",
+      "source": "Fictional family notebook",
+      "ref": "EX-002",
+      "detail": "A made-up note written by Mera Example.",
+      "persons": [
+        "g"
+      ]
+    }
+  ],
+  "related": {
+    "SAMPLE1": "SAMPLE2",
+    "SAMPLE2": "SAMPLE1"
+  },
+  "transcriptions": {
+    "SAMPLE1": [
+      [
+        "Field",
+        "Fictional entry"
+      ],
+      [
+        "Name",
+        "Oriel Example"
+      ],
+      [
+        "Place",
+        "Lanternfen"
+      ]
+    ]
+  },
+  "branches": [
+    [
+      "Lanternfen line",
+      "A fictional branch with links to Wispbarrow.",
+      "SAMPLE1 SAMPLE2"
+    ]
+  ],
+  "townRefs": {
+    "Lanternfen": "SAMPLE1",
+    "Wispbarrow": "SAMPLE2"
+  },
+  "placeNotes": {
+    "Lanternfen": "A fictional village used in these examples."
+  },
+  "logbook": [
+    [
+      "Preparing the sample",
+      "This notebook and register were invented to show how evidence links work."
+    ]
+  ]
+}

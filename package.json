@@ -1,0 +1,14 @@
+{
+  "name": "family-archive-template",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "build": "python3 build.py",
+    "dev": "wrangler dev local-worker.js --config wrangler.example.jsonc --local --ip 127.0.0.1",
+    "db:local": "wrangler d1 migrations apply DB --local --config wrangler.example.jsonc",
+    "test": "npm run build && node --test *-test.mjs test-*.cjs"
+  },
+  "dependencies": { "jose": "6.3.1" },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

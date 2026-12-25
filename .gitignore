@@ -1,0 +1,35 @@
+# Family data, backups and exports
+/data/
+*.ged
+*.gedcom
+*.sqlite*
+*.db
+*.db-*
+*.dump
+*.bak
+*.backup
+*.csv
+*-private*.json
+*.sql
+!drizzle/0000_archive_versions.sql
+/dumps/
+/exports/
+/backups/
+
+# Local configuration, tools and output
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+wrangler.json
+wrangler.jsonc
+wrangler.toml
+.openai/
+.wrangler/
+node_modules/
+dist/
+portable/
+preview/
+.template-work/
+.DS_Store
+__pycache__/
