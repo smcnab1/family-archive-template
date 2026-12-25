@@ -412,9 +412,34 @@ test('Each relationship type is named from both sides and can be reviewed', asyn
     assert.equal(app.run(`relation(${e},'y')`), back)
   }
   app.run(`dismiss();openView('person','s','Family')`)
-  assert.match(app.nodes.panel.innerHTML, /Granddaughter<\/strong>[\s\S]*Mera Example/)
+  assert.match(app.nodes.panel.innerHTML, /Grandparent<\/strong>[\s\S]*Mera Example/)
   app.run(`D.relationships.push({type:'nephew',from:'g',to:'co',assessment:'Possible.',tentative:true,refs:[]});apply(empty())
   var save;submit=fn=>{save=fn};linkEditor('g',String(edges.findIndex(e=>e.type==='nephew')))`)
   app.run(`save(new Map([['confidence','probable'],['assessment','Two entries agree'],['refs','']]))`)
   assert.equal(app.run(`linkCertainty(edges.find(e=>e.type==='nephew'))`), 'Probable')
+})
+
+test('Sample grandparent links agree with the recorded parents', async () => {
+  const app = await open(false)
+  const { people, relationships } = app.run('D')
+  const parents = id => people[id].parents.filter(Boolean)
+  const links = relationships.filter(e => e.type.startsWith('grand'))
+  assert.ok(links.length)
+  // The heading of the block that shows this person on the Family tab.
+  const label = (id, relative) => {
+    app.run(`dismiss();openView('person','${id}','Family')`)
+    const block = app.nodes.panel.innerHTML.split('<div class="block">').slice(1).find(html => html.includes(people[relative].name))
+    return block?.match(/<strong>([^<]+)<\/strong>/)[1]
+  }
+  for (const { from, to } of links) {
+    const isGrandparent = (elder, id) => parents(id).flatMap(parents).includes(elder)
+    const [elder, younger] = isGrandparent(from, to) ? [from, to] : [to, from]
+    assert.ok(isGrandparent(elder, younger), `${from} and ${to} are not two generations apart`)
+    assert.match(label(elder, younger), /^Grand(daughter|son|child)$/)
+    assert.equal(label(younger, elder), 'Grandparent')
+  }
+  // A grandparent link must not move grandparents to the far side of their own child.
+  const x = Object.fromEntries(app.run(`layout('tree',people,edges,'s').nodes`).map(n => [n.id, n.x]))
+  const middle = id => parents(id).reduce((sum, p) => sum + x[p], 0) / 2
+  assert.equal(middle('a') < middle('co'), x.a < x.co)
 })

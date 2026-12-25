@@ -47,8 +47,15 @@ dialog{border:none;box-shadow:0 20px 80px #10231c24;color:var(--ink);padding:0;b
 .mark.tentative rect,.mark.tentative circle{stroke-dasharray:3 2}
 .mark text{fill:var(--tone);font-size:11px;font-weight:650}
 .mark .short text{font-size:13px}
-.graph .mark>g{transform:scale(var(--mark,1))}
-.graph .far .long,.graph .near .short{display:none}
+.graph .mark>g{transform:scale(min(2,var(--mark,1)))}
+.graph .far .long,.near .short,.canvas:not(.graph) .short{display:none}
+/* On phones the marks keep their size as the chart shrinks, growing up from the card edge. */
+@media(max-width:650px),(max-height:510px) and (orientation:landscape){
+ .graph .mark>g{transform:scale(var(--mark,1))}
+ .canvas:not(.graph) .mark>g{transform:scale(max(1,var(--mark,1)));transform-origin:0 9px}
+ .canvas:not(.graph) .far .short{display:inline}
+ .far .long{display:none}
+}
 
 /* Records */
 .year{font:1.5rem/1.1 var(--head);letter-spacing:-.02em;color:var(--pine);font-variant-numeric:lining-nums}
@@ -60,6 +67,7 @@ dialog{border:none;box-shadow:0 20px 80px #10231c24;color:var(--ink);padding:0;b
 .collections button:focus-visible{outline-offset:-3px}
 .collections [aria-pressed=true]{color:var(--pine);border-bottom-color:var(--pine);font-weight:650}
 .tools{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.75rem}
+.records .empty{grid-column:1/-1}
 .results{margin-top:.5rem;min-height:44px}
 .records .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:20px}
 .cards li{display:flex}
@@ -109,7 +117,7 @@ dl.facts dd{margin:0}
 .following{right:max(14px,env(safe-area-inset-right))}
 #viewer :focus-visible{outline-color:#e7bb85}
 @media(max-width:650px){
- .collections{margin-inline:-16px;padding-inline:16px}
+ .collections{flex-wrap:wrap}
  .tools{grid-template-columns:1fr 1fr}
  .tools input{grid-column:1/-1}
  .records .pictures{grid-template-columns:1fr 1fr;gap:18px 12px}
