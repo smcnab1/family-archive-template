@@ -124,7 +124,7 @@ Cloudflare settings, including the database ID and the Access values, go in `wra
 
 Each side needs a `label` and a `title`. `surname` replaces the header name and defaults to `familyName`. Leave out `sides` to hide the switch.
 
-A side shows the first person in the archive, their father or mother, and that parent's ancestors. Siblings, and partners who are not ancestors, appear only under Both. The first parent recorded for a person counts as the father and the second as the mother, as in a GEDCOM import. The switch changes only the tree views; People, Records, search, backups and exports always cover everyone. The choice is kept in the address, for example `?side=maternal`.
+A side shows the first person in the archive, their siblings, and everyone linked to them through their father or mother: ancestors, their siblings, partners and descendants, including proposed links. It leaves out the other parent's side. Someone who married across the two sides appears on both. People with no link to either side appear only under Both. The first parent recorded for a person counts as the father and the second as the mother, as in a GEDCOM import. The switch changes only the tree views; People, Records, search, backups and exports always cover everyone. The choice is kept in the address, for example `?side=maternal`.
 
 ## Keep it free and private
 

@@ -4,19 +4,50 @@ const {sidePeople,sideNames,sideFromUrl,sideUrl}=new Function(fs.readFileSync('s
 const person=(father=null,mother=null)=>({parents:[father,mother]});
 const people={root:person('dad','mum'),sibling:person('dad','mum'),dad:person('grandad','gran'),mum:person(null,'nan'),
  grandad:person('shared'),gran:person(),nan:person('shared'),shared:person(),partner:person()};
-const shown=(p,side)=>Object.keys(sidePeople(p,side));
+const shown=(p,side,edges=[])=>Object.keys(sidePeople(p,side,edges));
+const link=(type,from,to,tentative=false)=>({type,from,to,tentative});
 
-test('Each side shows the root and that parent\'s ancestors',()=>{
+test('Each side shows the root, siblings and that parent\'s ancestors',()=>{
  const before=JSON.stringify(people);
- assert.deepEqual(shown(people,'paternal'),['root','dad','grandad','gran','shared']);
- assert.deepEqual(shown(people,'maternal'),['root','mum','nan','shared']);
- assert.equal(sidePeople(people,'both'),people);
+ assert.deepEqual(shown(people,'paternal'),['root','sibling','dad','grandad','gran','shared']);
+ assert.deepEqual(shown(people,'maternal'),['root','sibling','mum','nan','shared']);
+ assert.equal(sidePeople(people,'both',[]),people);
  assert.equal(JSON.stringify(people),before);
 });
 test('A missing parent leaves the root, and an empty archive stays empty',()=>{
  assert.deepEqual(shown({root:person('dad'),dad:person()},'maternal'),['root']);
  assert.deepEqual(shown({root:{parents:[]}},'paternal'),['root']);
  assert.deepEqual(shown({},'maternal'),[]);
+});
+// Compares sides as sets, so a failure names the person who is missing or extra.
+const sides=(p,edges,paternal,maternal)=>{
+ for(const [side,ids] of Object.entries({paternal,maternal}))assert.deepEqual(new Set(shown(p,side,edges)),new Set(ids.split(' ')),side);
+ assert.equal(sidePeople(p,'both',edges),p);
+};
+test('A side follows every link through its parent and leaves out the other side',()=>{
+ const named=(name,...parents)=>({name,...person(...parents)});
+ const p={root:named('Tavi Fenn','dad','mum'),sister:named('Isa Fenn'),child:named('Pip Fenn','root','wife'),wife:named('Wren Moss'),
+  dad:named('Oriel Fenn','grandad','gran'),grandad:named('Bram Fenn',null,'greatgran'),gran:named('Lio Reed'),greatgran:named('Mera Quill'),
+  greataunt:named('Suri Quill'),cousin:named('Nell Hart','cousinDad','greataunt'),cousinDad:named('Joss Hart'),cousinChild:named('Finn Vale','cousin'),
+  mum:named('Danor Sample','nanDad','nan'),nan:named('Ivara Sample'),nanDad:named('Kel Sample'),uncle:named('Rook Sample','nanDad','nan'),uncleWife:named('Una Fenn'),
+  stranger:named('Zed Fenn'),strangerWife:named('Zia Fenn')};
+ const edges=[link('sibling','sister','root'),link('sibling','greataunt','greatgran',true),link('partner','dad','mum'),link('partner','uncleWife','uncle'),
+  link('granddaughter','root','grandad'),link('granddaughter','root','nan'),link('partner','stranger','strangerWife')];
+ sides(p,edges,'root sister child wife dad grandad gran greatgran greataunt cousin cousinDad cousinChild','root sister child wife mum nan nanDad uncle uncleWife');
+});
+test('A missing parent keeps the siblings and does not open the other side',()=>{
+ const p={root:person(null,'mum'),brother:person(null,'mum'),sister:person(),mum:person(null,'nan'),nan:person(),aunt:person(null,'nan')};
+ sides(p,[link('sibling','root','sister')],'root brother sister','root brother sister mum nan aunt');
+});
+test('A half-sibling does not bring the other parent\'s partner across',()=>{
+ const p={root:person('dad','mum'),dad:person(),mum:person(),linked:person('ex','mum'),half:person('dad','second'),ex:person('exDad'),exDad:person(),second:person()};
+ sides(p,[link('sibling','linked','root')],'root linked dad half second','root linked mum ex exDad');
+});
+test('A marriage between the sides shows the couple and their children on both, not their families',()=>{
+ const p={root:person('dad','mum'),dad:person('grandad'),mum:person('pop'),grandad:person(),pop:person(),
+  uncle:person('grandad'),aunt:person('pop'),cousin:person('uncle','aunt'),auntSister:person(),farCousin:person('auntSister')};
+ sides(p,[link('partner','uncle','aunt'),link('sibling','aunt','auntSister'),link('sibling','mum','auntSister')],
+  'root dad grandad uncle aunt cousin','root mum pop aunt uncle cousin auntSister farCousin');
 });
 const config={siteTitle:'All',familyName:'Both names',sides:{paternal:{label:'P',surname:'North',title:'North archive'},maternal:{label:'M',title:'South archive'}}};
 test('Names follow the side and fall back to the site names',()=>{
