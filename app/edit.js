@@ -10,6 +10,7 @@ function submit(fn){
  }
 }
 function profileEditor(k){
+ if(readOnly())return;
  const p=people[k]||{},fields=[['name','Full name'],['dates','Dates as recorded'],['born','Born'],['died','Died'],['place','Place'],['story','Biography','area'],['source','Source or reference','area'],['url','Source link','url']];
  panel(k?'Edit profile':'Add person',form(fields.map(([f,title,t])=>inputField(f,title,p[f],t,f==='name'?'required autofocus maxlength="180"':'')).join('')+uploadField('photo','Profile photograph',p.photo)+uploadField('scan','Document image',p.scan),k?'Save profile':'Create profile')+(!D.people[k]&&k?btn('removePerson:'+k,'Remove added person','danger full'):''));
  submit(async(fd,f)=>{
@@ -28,6 +29,7 @@ function profileEditor(k){
  })
 }
 function linkEditor(id,idx){
+ if(readOnly())return;
  const e=idx==='Overview'?null:edges[+idx],p=people[id];
  panel(e?'Review relationship':'Link a relative',form('<p>Relationship to <strong>'+esc(p.name)+'</strong></p>'+(e?personRow(other(e,id),relation(e,id)):'<label>Relative<select name="relative">'+personOptions('',id)+'</select></label><label>Relationship<select name="type"><option value="parent">Parent</option><option value="child">Child</option><option value="sibling">Sibling</option><option value="partner">Partner</option></select></label>')+'<label>Confidence<select name="confidence"><option value="maybe">Proposed</option><option value="direct" '+(e&&!e.tentative?'selected':'')+'>Established or family account</option></select></label>'+inputField('assessment','Why is this link supported?',e?.assessment||'','area','required')+inputField('refs','References to check, separated by spaces',e?.refs.join(' ')||''),'Save relationship')+(e?btn('unlink:'+idx,'Remove link from active tree','danger full'):btn('addPerson','Add a new person first','full')));
  submit(fd=>{
@@ -45,6 +47,7 @@ function linkEditor(id,idx){
  })
 }
 function recordEditor(key){
+ if(readOnly())return;
  const r=state.records[key]||{},id=r.id||uid('R').slice(0,9);
  panel(r.id?'Edit record':'Add research record',form('<small>Reference '+esc(id)+'</small>'+inputField('title','Title',r.title,'text','required maxlength="240"')+inputField('year','Year',r.year??'','number','min="1" max="9999"')+inputField('ref','Reference or page',r.ref)+inputField('source','Repository or source',r.source)+inputField('url','Source link',r.url,'url')+inputField('detail','Evidence and limits',r.detail,'area')+inputField('grade','Assessment',r.grade||'Personal')+'<details><summary>Link to people</summary>'+ids().map(k=>'<label class="row nowrap"><input type="checkbox" name="persons" value="'+k+'" '+(r.persons?.includes(k)||key===k?'checked':'')+'><span class="flex">'+esc(people[k].name)+'<small>'+esc(dates(people[k]))+'</small></span></label>').join('')+'</details>'+uploadField('scan','Photograph or PDF',r.scan,true),'Save record'));
  submit(async(fd,f)=>{
@@ -58,6 +61,7 @@ function recordEditor(key){
  })
 }
 function note(e){
+ if(readOnly())return;
  const id=e.target.id,k=current()?.id;
  if(!k||!['notes','memo','flag'].includes(id))return;
  const next=copy(state);
@@ -67,6 +71,7 @@ function note(e){
  if(id==='flag'&&$('regMatches'))regRender()
 }
 function removeLink(i){
+ if(readOnly())return;
  const e=edges[+i],s=copy(state);
  if(e.type==='parent')(s.people[e.from]||={}).parents=people[e.from].parents.map(p=>p===e.to?null:p);
  s.links[linkKey(e)]={...e,hidden:true};change(s,'Removed active link');trace=null;dismiss();render(false)

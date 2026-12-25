@@ -2,6 +2,8 @@
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D,people={},records=[],edges=[],state,revision=0,base,dirty=false,sending=false,conflict=null,statusText='Opening',saveTimer,label='Archive edit',prepared=false;
 let chosen='',mode='tree',trace=null,page='Tree',stack=[],theme='Auto',qPeople='',toastTimer;
+// The Worker sets this for the public demo. Every read-only check goes through here.
+const readOnly=()=>D?.readOnly===true;
 const normal=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), same=(a,b)=>JSON.stringify(a)===JSON.stringify(b), copy=x=>structuredClone(x);
 const safeId=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!(x in Object.prototype)&&!['prototype'].includes(x);
 const validMedia=s=>typeof s==='string'&&(/^\/api\/media\/[a-f0-9]{64}$/.test(s)||/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/]+=*$/.test(s));
@@ -83,7 +85,7 @@ async function request(url,options={}){
  return data
 }
 async function upload(file,pdf=false){
- if(!file||!file.size)return '';
+ if(readOnly()||!file||!file.size)return '';
  if(file.size>12582912||!['image/png','image/jpeg','image/webp',...(pdf?['application/pdf']:[])].includes(file.type))throw Error('Choose a JPG, PNG or WebP'+(pdf?' or PDF':'')+' up to 12 MiB.');
  return (await request('/api/media',{method:'POST',headers:{'Content-Type':file.type},body:file})).url
 }
@@ -116,17 +118,19 @@ function merge3(original,local,remote,path=[],issues=[]){
 }
 let token=0,chain=Promise.resolve(),queuedOK=true;
 function persist(value){
+ if(readOnly())return chain;
  chain=chain.catch(()=>{}).then(()=>storage(D.namespace,value)).then(()=>queuedOK=true).catch(()=>{queuedOK=false;if(dirty)status('Keep open')});
  return chain
 }
 function change(s,why,delay=150){
+ if(readOnly())return;
  const limit=D.attachments?8:1;
  if(new Blob([JSON.stringify(s)]).size>limit*1024*1024)throw Error('Personal changes exceed '+limit+' MiB. Reduce the size of text or imported records.');
  apply(s);token++;label=why;dirty=true;status('Saving');persist({rev:revision,data:copy(state),base,label});
  clearTimeout(saveTimer);saveTimer=setTimeout(flush,delay)
 }
 async function flush(){
- if(!dirty||sending||conflict)return;
+ if(readOnly()||!dirty||sending||conflict)return;
  sending=true;const t=token,snapshot=copy(state);
  try{
   await chain;
@@ -160,7 +164,7 @@ async function start(){
   D=await request('/api/archive');
   const current=await request('/api/state');
   apply({...empty(),...current.data});base=copy(state);revision=current.rev;
-  const pending=await storage(D.namespace).catch(()=>null);
+  const pending=readOnly()?null:await storage(D.namespace).catch(()=>null);
   if(pending){
    if(!same(pending.data,state)){apply(pending.data);base=pending.base;revision=pending.rev;dirty=true;label=pending.label}
    else persist(null)

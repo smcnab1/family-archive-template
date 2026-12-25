@@ -86,7 +86,7 @@ The deployed site reads its base tree from Cloudflare at runtime, so no family d
 - Bind a KV namespace as `KV_BUCKET`. The Worker reads the base tree from the key `archive/base`. If that key is missing, it shows the fictional sample, or an empty tree when `sampleData` is `false`.
 - Stored sources and images are read from `files/<path>` in the same namespace and served at `/data/<path>`, behind the same sign-in check as the rest of the site.
 - Set `SHARED_ARCHIVE_ID` to one value so every allowed email views and edits the same archive. Leave it empty to keep each account's edits separate.
-- Set `PUBLIC_DEMO` to `"true"` only on a public demo deployment. Visitors can browse without Cloudflare Access, and saving is turned off. The demo always shows the built-in sample and ignores `SHARED_ARCHIVE_ID` and any bound KV or R2 storage.
+- Set `PUBLIC_DEMO` to `"true"` only on a public demo deployment. Visitors can browse without Cloudflare Access, but the editing controls are removed, saving is turned off and a banner links to this template. The demo always shows the built-in sample and ignores `SHARED_ARCHIVE_ID` and any bound KV or R2 storage.
 - Edits and GEDCOM imports are saved to D1 as new revisions.
 
 To load an existing `archive.json` and a folder of files into KV, first do a dry run, then add `--apply` (and `--remote` for the hosted namespace):

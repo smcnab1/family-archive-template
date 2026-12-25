@@ -14,5 +14,6 @@ dialog{border:none;box-shadow:0 20px 80px #10231c24;color:var(--ink);padding:0;b
 @media(max-width:650px) and (max-height:510px) and (orientation:landscape){.trace{top:auto;bottom:6px}.brand span{display:none}nav button{font-size:.79rem;padding-inline:4px}header{padding-inline:6px}#tools .icon,#status{width:36px;padding:0}#tools{gap:0}.switcher{max-width:410px;margin:auto}}
 @media(max-width:375px){header{padding-inline:8px}#status{padding-inline:4px}.inside .seg{gap:0;padding:2px}.inside .seg button{padding-inline:2px}.zoom .icon{width:35px}.top{gap:3px}.top small{font-size:.82rem}}
 
+#demo{flex:none;margin:0;padding:.45rem 1rem;text-align:center;font-size:.9rem;background:var(--soft);border-bottom:1px solid var(--line)}#demo a{display:inline;padding:0}body:has(#demo:not([hidden])){display:flex;flex-direction:column;height:calc(100dvh - var(--bottom))}#demo:not([hidden])+main{flex:1;height:auto;min-height:0}header{flex:none}
 .archive-intro{top:3.8rem;left:50%;transform:translateX(-50%);width:max-content;max-width:min(90%,40rem);margin:0;padding:.35rem .65rem;border-radius:.5rem;background:var(--paper);color:var(--sub);text-align:center;font-size:.85rem;pointer-events:none}
 @media(max-width:650px){.archive-intro{top:3.6rem}}
