@@ -32,7 +32,7 @@ function planImport(plan,title){
  openView('import')
 }
 async function readImport(f){
- if(!f)return;if(f.size>180*1024*1024)throw Error('The file exceeds 180 MiB.');
+ if(readOnly()||!f)return;if(f.size>180*1024*1024)throw Error('The file exceeds 180 MiB.');
  const t=await f.text();
  if(/\.ged(com)?$/i.test(f.name)){
   const g=readGed(t),s=copy(state);
@@ -45,7 +45,9 @@ async function readImport(f){
  planImport({s,items:['Profiles with edits · '+Object.keys(s.people).length,'Private records · '+Object.keys(s.records).length,'Record annotations · '+Object.keys(s.memo).length],conflicts:[],message:'This replaces personal edits and attachments. The current research edition stays in place. Save a backup first.'},'Restore backup')
 }
 function managePanel(type,id){
- if(type==='settings'){
+ if(type==='settings'&&readOnly()){
+  panel('Archive settings','<h3>Appearance</h3>'+seg(['Auto','Light','Dark'],theme,'theme')+'<h3>Archive</h3>'+btn('ged',icon('save')+'Export GEDCOM','entry'))
+ }else if(type==='settings'){
   panel('Archive settings','<h2>'+esc(statusText)+'</h2><p class="muted">Revision '+revision+'. Changes sync while connected.</p>'+(conflict?btn('resolve','Resolve conflicting edits','primary full'):btn('retry','Sync now','border full'))+'<h3>Appearance</h3>'+seg(['Auto','Light','Dark'],theme,'theme')+'<h3>Archive</h3>'+btn('backup',icon('save')+'Download private backup','entry')+btn('history',icon('clock')+'Version history','entry')+btn('ged',icon('save')+'Export GEDCOM','entry')+'<h3>Import or restore</h3><label>GEDCOM or Family Archive JSON backup<input id="filein" type="file" accept=".ged,.gedcom,.json"></label><p class="muted">Downloads can include living people and are unencrypted.</p>');
   $('filein').onchange=e=>readImport(e.target.files[0]).catch(err=>tell(err.message))
  }else if(type==='import'){
@@ -63,7 +65,7 @@ function managePanel(type,id){
  }
 }
 let confirmation;
-function confirmChange(text,label,fn){confirmation={text,label,fn};openView('confirm')}
+function confirmChange(text,label,fn){if(readOnly())return;confirmation={text,label,fn};openView('confirm')}
 async function historyRows(before){
  const el=$('versions');if(!el)return;
  try{
@@ -73,6 +75,7 @@ async function historyRows(before){
  }catch(e){el.textContent=e.message}
 }
 async function manageAction(a,b){
+ if(readOnly()&&a!=='ged')return;
  if(a==='retry'){if(dirty)await flush();else{dismiss();await sync()}if($('panel').open)showPanel();else tell(statusText)}
  if(a==='backup')await backup();
  if(a==='ged')download('archive-private.ged',writeGed(people,edges),'text/plain;charset=utf-8');

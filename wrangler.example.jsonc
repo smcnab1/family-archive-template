@@ -16,9 +16,15 @@
     "database_id": "00000000-0000-0000-0000-000000000000",
     "migrations_dir": "drizzle"
   }],
+  // Optional. Bind a KV namespace (free tier) to hold the base tree at archive/base and files at files/<path>.
+  // "kv_namespaces": [{ "binding": "KV_BUCKET", "id": "replace-with-kv-namespace-id" }],
   "vars": {
     "ACCESS_TEAM_DOMAIN": "https://your-team.cloudflareaccess.com",
     "ACCESS_AUD": "replace-with-application-audience",
-    "ACCESS_ALLOWED_EMAILS": "relative@example.invalid"
+    "ACCESS_ALLOWED_EMAILS": "relative@example.invalid",
+    // Set to one shared ID so every allowed email views and edits the same archive.
+    "SHARED_ARCHIVE_ID": "",
+    // Set to "true" only for a public demo with demo data. Visitors need no Access and cannot save.
+    "PUBLIC_DEMO": "false"
   }
 }

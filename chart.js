@@ -115,7 +115,7 @@ function chartAction(a,b,c){
 function chart(reset=true){
   chartStop();
   if(!Object.keys(people).length){
-    $('main').innerHTML='<section class="wrap"><h1>'+esc(siteConfig.siteTitle)+'</h1><p>'+esc(siteConfig.intro)+'</p>'+btn('settings','Import a GEDCOM','primary')+btn('addPerson','Add a person','border')+'</section>';
+    $('main').innerHTML='<section class="wrap"><h1>'+esc(siteConfig.siteTitle)+'</h1><p>'+esc(siteConfig.intro)+'</p>'+(readOnly()?'':btn('settings','Import a GEDCOM','primary')+btn('addPerson','Add a person','border'))+'</section>';
     return;
   }
   const graph=mode==='graph',fan=mode==='fan',tree=mode==='tree';

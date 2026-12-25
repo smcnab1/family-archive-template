@@ -7,8 +7,9 @@ const regJoin=(...items)=>items.filter(Boolean).map(v=>esc(String(v))).join(' ·
 const regSelect=(id,label,opts,value)=>'<select id="'+id+'" aria-label="'+label+'">'+opts.map(([k,n])=>'<option value="'+esc(k)+'"'+(k===value?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'
 const regMemo=id=>state.memo?.[id]||{}
 const regRecord=id=>records.find(r=>r.id===id)
-const regHasImage=r=>!!(r.scan&&!r.pdf)
-const regSource=r=>safeMedia(r.scan)
+const regHasImage=r=>!!((r.pic&&D.pictures?.[r.pic])||(r.scan&&!r.pdf))
+const archiveFile=path=>{if(!path||typeof path!=='string'||path.includes('..')||!/^([\w-]+\/)*[\w ()\-.,’]+$/.test(path))return '';return '/data/'+path.split('/').map(encodeURIComponent).join('/')}
+const regSource=r=>r.pic&&D.pictures?.[r.pic]?archiveFile(D.pictures[r.pic]):safeMedia(r.scan)
 const regPeople=r=>Object.keys(people).filter(id=>people[id].refs?.includes(r.id)||r.persons?.includes(id))
 const regDetails=(title,html)=>html?'<details><summary>'+esc(title)+'</summary>'+html+'</details>':''
 function regImage(r){
@@ -42,10 +43,10 @@ function regRender(){
   $('regClear').hidden=!(register.grade||register.group||register.q||register.order!=='featured')
 }
 function recordsPage(){
-  const groups=[['','All records'],['images','With images'],['saved','Saved for review'],['personal','My additions'],['leads','Conflicts & gaps']]
+  const groups=[['','All records'],['images','With images'],['saved','Saved for review'],['personal','My additions'],['leads','Conflicts & gaps']].filter(([k])=>!readOnly()||!['saved','personal'].includes(k))
   const grades=[['','All assessments'],...[...new Set(records.map(r=>r.grade).filter(Boolean))].sort().map(x=>[x,x])]
   const order=[['featured','Featured first'],['year','Earliest first'],['latest','Latest first'],['id','Record ID']]
-  $('main').innerHTML='<section class="wrap"><div class="actions"><h1 style="margin:0">Records</h1>'+btn('newRecord',icon('plus')+'Add record','primary')+'</div><div class="tools row"><input type="search" autocomplete="off" placeholder="Name, place or reference" aria-label="Search records and notes" id="regQ" value="'+esc(register.q)+'">'+regSelect('regGroup','Collection',groups,register.group)+regSelect('regGrade','Evidence assessment',grades,register.grade)+regSelect('regOrder','Order',order,register.order)+'</div><div class="actions"><small role="status" id="regCount"></small><div class="row"><span id="regClear">'+btn('rClear','Clear filters')+'</span>'+btn('rCSV',icon('save')+'CSV','border','Export filtered records with private notes as CSV')+'</div></div><div class="grid" id="regMatches"></div></section>'
+  $('main').innerHTML='<section class="wrap"><div class="actions"><h1 style="margin:0">Records</h1>'+(readOnly()?'':btn('newRecord',icon('plus')+'Add record','primary'))+'</div><div class="tools row"><input type="search" autocomplete="off" placeholder="Name, place or reference" aria-label="Search records and notes" id="regQ" value="'+esc(register.q)+'">'+regSelect('regGroup','Collection',groups,register.group)+regSelect('regGrade','Evidence assessment',grades,register.grade)+regSelect('regOrder','Order',order,register.order)+'</div><div class="actions"><small role="status" id="regCount"></small><div class="row"><span id="regClear">'+btn('rClear','Clear filters')+'</span>'+btn('rCSV',icon('save')+'CSV','border',readOnly()?'Export filtered records as CSV':'Export filtered records with private notes as CSV')+'</div></div><div class="grid" id="regMatches"></div></section>'
   $('regQ').oninput=e=>{register.q=e.target.value;regRender()}
   for(const key of ['Group','Grade','Order'])$('reg'+key).onchange=e=>{register[key.toLowerCase()]=e.target.value;regRender()}
   regRender()
@@ -69,14 +70,14 @@ function recordDetail(id){
   const memo=regMemo(id), peopleHere=regPeople(r), related=(D.related[id]||'').split(' ').filter(k=>regRecord(k))
   const image=regImage(r)
   const attachment=r.pdf&&r.scan&&safeMedia(r.scan)
-  return '<div class="actions"><span class="tag" style="max-width:7rem;overflow-wrap:anywhere">'+esc(id)+'</span><small>'+regJoin(r.year||'Undated',r.grade)+'</small>'+(r.personal?btn('editRecord:'+id,icon('edit')+'Edit','border'):'')+'</div><h2>'+esc(r.title)+'</h2><p class="muted">'+esc(r.ref||'')+'</p>'+
+  return '<div class="actions"><span class="tag" style="max-width:7rem;overflow-wrap:anywhere">'+esc(id)+'</span><small>'+regJoin(r.year||'Undated',r.grade)+'</small>'+(r.personal&&!readOnly()?btn('editRecord:'+id,icon('edit')+'Edit','border'):'')+'</div><h2>'+esc(r.title)+'</h2><p class="muted">'+esc(r.ref||'')+'</p>'+
     (r.expansion?'<div class="note"><strong>Expansion review</strong><p>'+esc(r.check)+'</p><small>'+esc(r.confidence)+'</small></div>':'')+
     (image?btn('view:'+id,'<span class="evidence full">'+image+'<span class="row" style="justify-content:center">'+icon('zoom')+'Enlarge image'+'</span></span>','border full','View original image for '+r.title):'')+
     (attachment?'<a download="archive-record-'+esc(id)+'.pdf" href="'+esc(attachment)+'">'+icon('save')+'Download PDF</a>':'')+
     '<p class="copy" style="margin-top:1rem">'+esc(r.detail||'')+'</p>'+regTranscript(id)+(r.next?regDetails('Next check','<p>'+esc(r.next)+'</p>'):'')+
     '<div class="note"><strong>'+esc(r.source||'Private addition')+'</strong>'+(r.review?'<small>Reviewed '+esc(r.review)+'</small>':'')+
-    (r.url?external(r.url,'Open source'):'')+'</div>'+
-    '<label class="row" style="min-height:44px"><input id="flag" type="checkbox" '+(memo.flag?'checked':'')+'>Save for review</label><label>Private notes<textarea id="memo" placeholder="Reading, correction or question">'+esc(memo.text||'')+'</textarea></label>'+
+    (r.url?external(r.url,'Open source'):'')+(D.manifest||[]).filter(m=>m&&m.id===id&&typeof m.file==='string'&&archiveFile(m.file)).map(m=>'<a href="'+esc(archiveFile(m.file))+'" target="_blank" rel="noopener noreferrer">'+icon('save')+esc(String(m.original||m.file).split('/').pop())+'</a>').join('')+'</div>'+
+    (readOnly()?'':'<label class="row" style="min-height:44px"><input id="flag" type="checkbox" '+(memo.flag?'checked':'')+'>Save for review</label><label>Private notes<textarea id="memo" placeholder="Reading, correction or question">'+esc(memo.text||'')+'</textarea></label>')+
     regDetails('People linked to this record ('+peopleHere.length+')',peopleHere.map(id=>personRow(id)).join(''))+
     regDetails('Related records ('+related.length+')',related.map(recordRow).join(''))+
     regDetails('Citation & provenance','<p>'+regJoin(id,r.title,r.year,r.source,r.ref,r.url,r.review)+'</p>')

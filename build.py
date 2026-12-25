@@ -44,11 +44,6 @@ replacements = {
 }
 page = re.sub('|'.join(map(re.escape, replacements)), lambda m: replacements[m[0]], page)
 
-archive = {'people': {}, 'relationships': [], 'library': [], 'related': {},
-           'transcriptions': {}, 'branches': [], 'townRefs': {}, 'placeNotes': {}, 'logbook': []}
-if config['features']['sampleData']:
-    archive.update(json.loads(Path('sample-data/archive.json').read_text(encoding='utf-8')))
-
 assets = Path('dist/client')
 if assets.exists():
     rmtree(assets)
@@ -61,5 +56,5 @@ manifest.update(name=config['siteTitle'], short_name=config['familyName'],
 copyfile('assets/icon.svg', assets / 'icon.svg')
 Path('dist/site.js').write_text(
     f'export const page = {js(page)};\nexport const scriptHash = {js(digest)};\n'
-    f'export const archive = {js(archive)};\n', encoding='utf-8'
+    f'export const sampleData = {js(config["features"]["sampleData"])};\n', encoding='utf-8'
 )

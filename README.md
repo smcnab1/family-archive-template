@@ -79,6 +79,24 @@ You need Node.js 22.19 or later, npm and Python 3. A free Cloudflare account is 
 
 The importer reads GEDCOM 5.5 and 7, up to 250 people per file and 1,200 people per archive. It brings in people, dates, places, notes and supported relationships. Each import adds new profiles and never merges people by name, so check for duplicates after importing.
 
+## Keep family data outside the repository
+
+The deployed site reads its base tree from Cloudflare at runtime, so no family data needs to be committed.
+
+- Bind a KV namespace as `KV_BUCKET`. The Worker reads the base tree from the key `archive/base`. If that key is missing, it shows the fictional sample, or an empty tree when `sampleData` is `false`.
+- Stored sources and images are read from `files/<path>` in the same namespace and served at `/data/<path>`, behind the same sign-in check as the rest of the site.
+- Set `SHARED_ARCHIVE_ID` to one value so every allowed email views and edits the same archive. Leave it empty to keep each account's edits separate.
+- Set `PUBLIC_DEMO` to `"true"` only on a public demo deployment. Visitors can browse without Cloudflare Access, but the editing controls are removed, saving is turned off and a banner links to this template. The demo always shows the built-in sample and ignores `SHARED_ARCHIVE_ID` and any bound KV or R2 storage.
+- Edits and GEDCOM imports are saved to D1 as new revisions.
+
+To load an existing `archive.json` and a folder of files into KV, first do a dry run, then add `--apply` (and `--remote` for the hosted namespace):
+
+```sh
+node scripts/upload-archive-kv.mjs --archive ../private/archive.json --files ../private/data --config wrangler.private.jsonc --out ../private/kv-upload
+```
+
+The script rewrites file paths in the JSON to paths relative to the files folder. Keep private configs named `wrangler.<name>.jsonc`; Git ignores them.
+
 ## Customise
 
 Edit [family.config.json](family.config.json) and run `npm run build` again.

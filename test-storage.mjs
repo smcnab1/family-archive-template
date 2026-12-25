@@ -1,10 +1,12 @@
 import {api} from './api.js'
 import {DatabaseSync} from 'node:sqlite'
-import {readFileSync} from 'node:fs'
+import {readFileSync, readdirSync} from 'node:fs'
 
 export function fixture() {
   const sql = new DatabaseSync(':memory:')
-  sql.exec(readFileSync(new URL('./drizzle/0000_archive_versions.sql',import.meta.url),'utf8'))
+  for (const file of readdirSync(new URL('./drizzle/', import.meta.url)).filter(f => f.endsWith('.sql')).sort()) {
+    sql.exec(readFileSync(new URL('./drizzle/' + file, import.meta.url), 'utf8'))
+  }
   const objects = new Map()
   const env = {
     DB:{ prepare(query) {

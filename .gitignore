@@ -24,6 +24,9 @@
 wrangler.json
 wrangler.jsonc
 wrangler.toml
+wrangler.*.jsonc
+!wrangler.example.jsonc
+kv-upload-output/
 .openai/
 .wrangler/
 node_modules/
