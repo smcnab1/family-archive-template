@@ -57,10 +57,12 @@ async function open(demo, { search = '', sides = true, local = new Map() } = {})
 
 function views({ run, nodes }) {
   const out = {}
-  for (const name of ['Tree', 'People', 'Records', 'Research']) {
+  for (const name of ['Tree', 'Stories', 'People', 'Records', 'Research']) {
     run(`go('${name}')`)
-    out[name] = ['nav', 'tools', 'main', 'list', 'regMatches', 'regBody'].map(id => nodes[id]?.innerHTML || '').join('')
+    out[name] = ['nav', 'tools', 'main', 'storyList', 'list', 'regMatches', 'regBody', 'triageCounts', 'triageList'].map(id => nodes[id]?.innerHTML || '').join('')
   }
+  run(`storyAction('story','record-SAMPLE4')`)
+  out.Story = nodes.main.innerHTML
   const show = (name, source) => { run('dismiss();' + source); out[name] = nodes.panel.innerHTML }
   for (const tab of ['Overview', 'Family', 'Timeline', 'Evidence']) show('Profile ' + tab, `openView('person','s','${tab}')`)
   show('Record', `openView('doc','SAMPLE1')`)
@@ -71,7 +73,8 @@ function views({ run, nodes }) {
 }
 
 const viewing = new Set(['home', 'page', 'settings', 'search', 'person', 'doc', 'tab', 'focus', 'trace', 'showTrace', 'clearTrace', 'chart', 'side',
-  'legend', 'rGroup', 'close', 'back', 'theme', 'living', 'ged', 'view', 'scan', 'photo', 'rCSV', 'rClear', 'rSection'])
+  'legend', 'rGroup', 'close', 'back', 'theme', 'living', 'ged', 'view', 'scan', 'photo', 'rCSV', 'rClear', 'rSection',
+  'story', 'sKind', 'sPlace', 'sClear', 'more', 'pClear', 'rIssue', 'rAllIssues'])
 const actions = html => [...html.matchAll(/data-act="([^":]+)/g)].map(m => m[1])
 const fields = /<form|<textarea|type="file"|id="(flag|memo|notes|status|syncStatus)"|Private notes|Save for review|Saved for review|My additions|Sync now/i
 
@@ -270,7 +273,7 @@ test('The living details setting hides dates and stories of living people only',
   assert.match(app.nodes.panel.innerHTML, /aria-pressed="true"[^>]*data-act="living:Off"/)
   const off = dated(app)
   for (const [name, html] of Object.entries(off)) assert.doesNotMatch(html, /1987|thimbles|Moss paints/, name)
-  assert.match(off['wren Overview'], /Wren Fiction[\s\S]*details are hidden[\s\S]*Lanternfen/)
+  assert.match(off['wren Overview'], /Wren Fiction[\s\S]*Lanternfen[\s\S]*details are hidden/)
   assert.match(off.People, /Wren Fiction/)
   assert.equal(found('thimbles'), '')
   assert.equal(found('1987'), '')
@@ -307,6 +310,7 @@ async function openPictures() {
   const app = await open(false)
   app.run(`globalThis.Image = class { set src(url) { globalThis.requested = url } }
   D.pictures = { SAMPLE1: 'media/3.jpg', SAMPLE2: 'media/garden (1).jpg' }
+  D.library = D.library.filter(r => r.id in D.pictures)
   for (const r of D.library) r.pic = r.id
   apply(empty())`)
   return app
@@ -382,7 +386,7 @@ test('Every parent and sibling link shows its certainty in the tree, graph and p
     app.run(`mode='${mode}';chart()`)
     const marks = [...app.nodes.main.innerHTML.matchAll(/class="mark (\w+)"/g)].map(m => m[1])
     assert.equal(marks.length, links, mode)
-    assert.equal(marks.filter(m => m === 'probable').length, 1, mode)
+    assert.equal(marks.filter(m => m === 'probable').length, 2, mode)
     assert.equal(marks.filter(m => m === 'tentative').length, 3, mode)
   }
   const family = id => { app.run(`dismiss();openView('person','${id}','Family')`); return app.nodes.panel.innerHTML }
@@ -398,7 +402,7 @@ test('A profile lists the source records and edits behind its certainty', async 
   const app = await open(false)
   app.run(`change({...empty(),people:{a:{born:'1975',story:'Secret text'}},links:{'parent~a~g':{...edges.find(e=>e.from==='a'&&e.to==='g'),certainty:'Probable',tentative:true,assessment:'Rechecked'}}},'Edit');openView('person','a')`)
   const html = app.nodes.panel.innerHTML
-  assert.match(html, /Source records \(1\)[\s\S]*data-act="doc:SAMPLE1"/)
+  assert.match(html, /Source records \(4\)[\s\S]*data-act="doc:SAMPLE1"/)
   assert.match(html, /Edits in this archive \(2\)[\s\S]*Profile edited[\s\S]*Born, Biography[\s\S]*Link edited: parent, Mera Example[\s\S]*cert probable[\s\S]*Rechecked/)
   assert.throws(() => app.run(`compose({...copy(state),links:{'parent~a~g':{...state.links['parent~a~g'],certainty:'Sure'}}})`), /Invalid family link/)
 })
@@ -442,4 +446,86 @@ test('Sample grandparent links agree with the recorded parents', async () => {
   const x = Object.fromEntries(app.run(`layout('tree',people,edges,'s').nodes`).map(n => [n.id, n.x]))
   const middle = id => parents(id).reduce((sum, p) => sum + x[p], 0) / 2
   assert.equal(middle('a') < middle('co'), x.a < x.co)
+})
+
+test('Stories come from biographies, pictured records, places and branches, without extra data', async () => {
+  const app = await open(false)
+  const ids = kind => app.run(`stories().filter(s=>s.kind==='${kind}').map(s=>s.id).join()`)
+  assert.equal(ids('person').split(',').length, 7)
+  assert.match(ids('record'), /record-SAMPLE4/)
+  assert.doesNotMatch(ids('record'), /SAMPLE1\b|SAMPLE11/, 'A record without a picture is not a photo story')
+  assert.equal(app.run(`stories().filter(s=>s.kind==='place').length`), 3)
+  assert.equal(app.run(`stories().filter(s=>s.kind==='branch').length`), 2)
+  // A saved biography and a new record both appear with no other step.
+  app.run(`change({...copy(state),people:{new1:{name:'Pell Example',story:'Pell collects <b>buttons</b> in Wispbarrow.'}},records:{MINE:{id:'MINE',personal:true,title:'A new picture',year:1990,source:'Attic',url:'',ref:'',detail:'${'Someone wrote a few sentences. '.repeat(6)}',grade:'Personal',review:'',persons:['new1'],scan:'data:image/png;base64,AAAA',pdf:false}}},'Edit')`)
+  assert.deepEqual(app.run(`JSON.stringify(findStory('person-new1').places)`), '["Wispbarrow"]')
+  assert.equal(app.run(`findStory('person-new1').images[0].credit`), 'Attic')
+  await app.run(`action('story:person-new1')`)
+  assert.match(app.nodes.main.innerHTML, /Pell collects &lt;b&gt;buttons/)
+  assert.match(app.nodes.main.innerHTML, /data-act="view:MINE"[\s\S]*Credit: Attic[\s\S]*data-act="person:new1"[\s\S]*data-act="sPlace:Wispbarrow"[\s\S]*data-act="doc:MINE"/)
+  await app.run(`action('sPlace:Wispbarrow')`)
+  assert.ok(app.run(`filterStories().every(s=>s.places.includes('Wispbarrow'))`))
+  assert.match(app.nodes.storyList.innerHTML, /Pell Example/)
+})
+
+test('Story cards never repeat a picture, and an archive without stories explains what to add', async () => {
+  const app = await open(true)
+  app.run(`go('Stories')`)
+  const used = [...app.nodes.storyList.innerHTML.matchAll(/<img [^>]*src="([^"]+)"/g)].map(m => m[1])
+  assert.equal(used.length, 8)
+  assert.equal(new Set(used).size, used.length)
+  app.run(`D={...D,people:{x:{name:'Only Name',parents:[null,null],refs:[]}},relationships:[],library:[],branches:[],placeNotes:{},townRefs:{}};apply(empty());go('Stories')`)
+  assert.match(app.nodes.main.innerHTML, /No stories yet/)
+  assert.doesNotMatch(app.nodes.main.innerHTML, /newRecord/, 'The demo offers no editing')
+})
+
+test('Hiding living people removes their stories', async () => {
+  const app = await openDated()
+  assert.ok(app.run(`!!findStory('person-moss')`))
+  app.run(`openView('settings')`)
+  await app.run(`action('living:Off')`)
+  assert.equal(app.run(`!!findStory('person-moss')`), false)
+  assert.equal(app.run(`!!findStory('person-dell')`), true)
+  assert.equal(app.run(`JSON.stringify([...stories(),...issues()]).includes('Moss paints')`), false)
+  assert.equal(app.run(`missingDetails('moss').includes('dates')`), false, 'A hidden date is not a gap')
+})
+
+test('People can be filtered by side, branch, certainty and completeness', async () => {
+  const app = await open(true)
+  const list = filter => app.run(`peopleFilter={...peopleFilters(),...${JSON.stringify(filter)}};filterPeople().sort().join()`)
+  assert.equal(list({ scope: 'side:maternal' }), 'co,ivar,reed,s')
+  assert.equal(list({ scope: 'branch:1' }), 'a,co,ivar,reed')
+  assert.equal(list({ detail: 'complete' }), 'a,co,s')
+  assert.equal(list({ detail: 'parents' }), 'g,ivar,lumen,reed')
+  assert.equal(list({ certainty: 'Tentative' }), '')
+  assert.equal(app.run(`peopleFilter={...peopleFilters(),order:'oldest'};filterPeople()[0]`), 'reed')
+  app.run(`go('People')`)
+  await app.run(`action('pClear')`)
+  assert.match(app.nodes.list.innerHTML, /7 people/)
+})
+
+test('Open questions are counted, ranked and filtered', async () => {
+  const app = await open(false)
+  const titles = filter => JSON.parse(app.run(`triageFilter={...triageFilters(),...${JSON.stringify(filter)}};JSON.stringify(filterIssues().map(i=>i.title))`))
+  assert.deepEqual(titles({ kind: 'conflict' }), ['Two birth years for Venn'])
+  assert.deepEqual(titles({ certainty: 'Probable' }), ['Kel Sample as parent of Danor Sample'])
+  assert.deepEqual(titles({ status: 'Blocked' }), ['Brindlequay harbour roll'])
+  assert.ok(titles({ priority: 'High' }).includes('Two birth years for Venn'))
+  assert.ok(!titles({ scope: 'side:maternal' }).includes('Two birth years for Venn'))
+  app.run(`D.library.push({id:'OWN',title:'Set by hand',grade:'Conflict',priority:'low',status:'Waiting for reply'});apply(empty())`)
+  assert.deepEqual(titles({ status: 'Waiting for reply', priority: 'Low' }), ['Set by hand'])
+  app.run(`triageFilter=triageFilters();researchSection='Questions';go('Research')`)
+  assert.match(app.nodes.triageCounts.innerHTML, /<strong>2<\/strong>Conflicts/)
+  assert.match(app.nodes.triageList.innerHTML, /data-act="linkEdit:co:\d+"/)
+  await app.run(`action('rIssue:link')`)
+  assert.equal((app.nodes.triageList.innerHTML.match(/class="issue /g) || []).length, 1)
+})
+
+test('Long lists load in steps', async () => {
+  const app = await open(false)
+  app.run(`for(let i=0;i<150;i++)D.people['n'+i]={name:'Number '+i,parents:[null,null],refs:[]};apply(empty());go('People')`)
+  const cards = () => app.nodes.list.innerHTML.match(/class="person"/g).length
+  assert.equal(cards(), 60)
+  await app.run(`action('more:people')`)
+  assert.equal(cards(), 120)
 })

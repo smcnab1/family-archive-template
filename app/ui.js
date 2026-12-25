@@ -13,6 +13,7 @@ const icons={
  warn:'M12 3 2 21h20zM12 10v4m0 3v.1',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6M7 10h6m-3-3v6',
  fit:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5',target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5M12 11v2',
  info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M11 11h1v6h1m-1-10v.3',trace:'M8 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 5h9a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h9',
+ stories:'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9.5v.1',
  save:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',edit:'M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4',home:'M2 11 12 3l10 8M5 9v12h14V9M10 21v-7h4v7',menu:'M4 6h16M4 12h16M4 18h16'
 };
 function icon(k){return '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+(icons[k]||icons.info)+'"/></svg>'}
@@ -38,18 +39,13 @@ function searchHits(){
  const out=rs.length?'<h3>Records ('+rs.length+')</h3>'+rs.map(r=>recordRow(r.id)).join(''):'',pp=list.length?'<h3>People ('+list.length+')</h3>'+list.map(k=>personRow(k)).join(''):'';
  $('total').textContent=list.length+' people · '+rs.length+' records';$('hits').innerHTML=(rs[0]&&normal(rs[0].id)===normal(q)?out+pp:pp+out)||'<p>No matching names or records.</p>'
 }
-function peoplePage(){
- $('main').innerHTML='<div class="wrap"><div class="row spread"><h1>People</h1>'+(readOnly()?'':btn('addPerson',icon('plus')+'Add person','border'))+'</div><input type="search" aria-label="Filter people" id="directory" placeholder="Filter by name, place, year or evidence ID" value="'+esc(qPeople)+'"><div id="list" class="list"></div></div>';
- const show=()=>{const hits=peopleList(qPeople);$('list').innerHTML='<p class="muted" role="status">'+hits.length+' people</p><div class="grid">'+hits.map(k=>personRow(k)).join('')+'</div>'};
- $('directory').oninput=e=>{qPeople=e.target.value;show()};show()
-}
 function render(reset=true){
  $('demo').hidden=!readOnly();
- $('nav').innerHTML=['Tree','People','Records',...(siteConfig.features.research?['Research']:[])].map(k=>btn('page:'+k,icon(k.toLowerCase())+k).replace('<button','<button '+(page===k?'aria-current="page"':''))).join('');
+ $('nav').innerHTML=['Tree','Stories','People','Records',...(siteConfig.features.research?['Research']:[])].map(k=>btn('page:'+k,icon(k.toLowerCase())+k).replace('<button','<button '+(page===k?'aria-current="page"':''))).join('');
  $('tools').innerHTML=(readOnly()?'':'<button id="status" data-act="settings"></button>')+btn('search',icon('search'),'icon','Search people and records')+(readOnly()?'':btn('add',icon('plus'),'primary icon','Add to archive'))+btn('settings',icon('menu'),'icon','Archive menu');
  status(statusText);
  if(page!=='Tree')chartStop();
- if(page==='Tree')chart(reset);else if(page==='People')peoplePage();else if(page==='Research')researchPage();else recordsPage();
+ if(page==='Tree')chart(reset);else if(page==='Stories')storiesPage();else if(page==='People')peoplePage();else if(page==='Research')researchPage();else recordsPage();
  if(reset)$('main').scrollTop=0
 }
 function go(next){dismiss();page=next;render();const target=$('chart')||$('main').querySelector('h1');if(target){if(target.tagName==='H1')target.tabIndex=-1;target.focus({preventScroll:true})}}
@@ -76,7 +72,7 @@ function showPanel(restore=false){
   panel('Search the archive','<input type="search" autofocus id="query" aria-label="Search the archive" value="'+esc(v.query||'')+'" placeholder="Name, place, year or reference"><small role="status" id="total"></small><div id="hits" class="list"></div>',true);$('query').oninput=searchHits;searchHits()
  }else if(type==='doc')panel('Record '+id,recordDetail(id));
  else if(type==='add')panel('Add to archive',btn('addPerson',icon('people')+'New person','entry')+(chosen?btn('connect:'+chosen,icon('trace')+'Relationship','entry'):'')+btn('newRecord',icon('records')+'Research record','entry'),true);
- else if(type==='legend')panel('Reading the tree','<h2>'+Object.keys(people).length+' people</h2><p>'+edges.length+' links · '+records.length+' records</p><h3>Certainty</h3><dl class="key"><dt>'+certaintyBadge('Confirmed')+'</dt><dd>A family account or an explicit record. Solid line.</dd><dt>'+certaintyBadge('Probable')+'</dt><dd>Several clues agree. Long dashes.</dd><dt>'+certaintyBadge('Tentative')+'</dt><dd>Possible, or still to be checked. Short dashes.</dd></dl><p>Every parent and sibling link carries one of these. In Graph they shrink to symbols until you zoom in. Open a profile and choose Family for the evidence behind each link.</p><p>Colours group branches. They do not measure certainty. Tree and Graph include everyone'+(side==='both'?'':' on the selected side. The totals above cover the whole archive')+'. Pedigree and Fan follow the selected person’s parents.</p><p>Drag to move. Pinch or scroll to zoom. Use the arrow keys to explore people and Enter to open a profile.</p>'+btn('home',icon('home')+'Return to tree','primary'),true);
+ else if(type==='legend')panel('Reading the tree','<h2>'+Object.keys(people).length+' people</h2><p>'+edges.length+' links · '+records.length+' records</p><h3>Certainty</h3><dl class="key"><dt>'+certaintyBadge('Confirmed')+'</dt><dd>A family account or an explicit record. Solid line.</dd><dt>'+certaintyBadge('Probable')+'</dt><dd>Several clues agree. Long dashes.</dd><dt>'+certaintyBadge('Tentative')+'</dt><dd>Possible, or still to be checked. Short dashes.</dd></dl><p>Every parent and sibling link carries one of these. In Graph they shrink to symbols until you zoom in. Open a profile and choose Family for the evidence behind each link.</p><p>Colours group branches. They do not measure certainty. Tree and Graph include everyone'+(side==='both'?'':' on the selected side. The totals above cover the whole archive')+'. Pedigree and Fan follow the selected person’s parents.</p><p>Drag to move. Pinch or scroll to zoom. Core family brings you back to the start, and Fit all shows everyone at once. Use the arrow keys to explore people and Enter to open a profile.</p>'+btn('home',icon('home')+'Return to tree','primary'),true);
  else if(type==='trace')traceForm(id||chosen);
  else if(type==='edit')profileEditor(id);
  else if(type==='connect')linkEditor(id,tab);
@@ -124,8 +120,9 @@ function profile(id,tab){
  const grade={Lead:'A research lead. The proposed identity or connection still needs checking. See Family for reported associations and Evidence for the source limits.',Family:'Based on the family account. Check individual relationships for supporting documents.',Probable:'Several clues agree. A direct link is still missing.',Candidate:'A possible match. The identity remains unconfirmed.',Disputed:'The records conflict. Read the alternatives before relying on this identity.',Personal:'An addition to the archive. Check its source before drawing conclusions.','Parents named':'The entry names parents. Identity across different records still needs checking.'}[p.grade]||'Read the evidence and limits below. This assessment applies to the person, not every relationship.';
  let info='';
  if(tab==='Overview'){
-  info='<p class="copy">'+esc(p.story||(hidden?'Living people’s details are hidden. Change this in Archive settings.':'No biography recorded.'))+'</p>'+certaintyPanel(id,refs,grade);
-  if(p.born||p.died||p.place)info+=[['Born',p.born],['Died',p.died],['Place',p.place]].filter(x=>x[1]).map(([a,b])=>'<div class="row spread"><strong>'+a+'</strong>'+esc(b)+'</div>').join('');
+  const facts=[['Born',p.born],['Died',p.died],['Place',p.place]].filter(x=>x[1]);
+  if(facts.length)info='<dl class="vitals">'+facts.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>';
+  info+=(p.story?foldText(p.story):'<p class="muted">'+(hidden?'Living people’s details are hidden. Change this in Archive settings.':'No biography recorded.')+'</p>')+(findStory('person-'+id)?btn('story:person-'+id,icon('stories')+'Open in Stories','border full'):'')+certaintyPanel(id,refs,grade);
   if(p.source||urlOK(p.url))info+='<h3>Source note</h3><p class="copy">'+esc(p.source||'')+'</p>'+external(p.url,'Open source');
   if(p.scan)info+=btn('scan:'+id,icon('records')+'Attached document','border full');
   if(ps&&!hidden&&state.people[id]&&Object.keys(state.people[id]).some(k=>k in ps))info+='<details><summary>Original research profile</summary>'+[ps.name,recordedDates(ps),ps.location,ps.story,ps.source].map(x=>'<p>'+esc(x)+'</p>').join('')+'</details>';

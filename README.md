@@ -4,16 +4,17 @@ Family Archive Template is a private family tree and research archive that you h
 
 [![MIT License][license-shield]][license-url]
 
-![The fictional Example family shown in the tree view, with seven people across three generations](docs/images/example-tree.png)
+![The fictional Example family shown in the tree view, with the core family controls along the bottom](docs/images/example-tree.png)
 
 ## Explore the archive
 
 | View | What you can do |
 | --- | --- |
-| Tree, Graph, Pedigree and Fan | Move around the family, zoom, and trace the connection between two people. |
-| People | Search and open each person's profile, dates, places and story, and edit them. |
-| Records | Keep research records and evidence, browse their images full screen, filter them, and export them as CSV. |
-| Research | Read research notes and sources. You can hide this section in the config. |
+| Tree, Graph, Pedigree and Fan | Start at a readable size on the core family, jump to a generation or branch, or fit everyone on screen. Trace the connection between two people. |
+| Stories | Read biographies, pictured records, places and family lines as illustrated stories, with credits and links to people and sources. |
+| People | Search, filter by side, branch, certainty or missing details, and open or edit each profile. |
+| Records | Browse photos in a gallery, filter sources and documents by type, view images full screen, and export as CSV. |
+| Research | Work through conflicts, unproven links, searches and missing details, then read branches, a timeline, places and the log. You can hide this section in the config. |
 | Archive settings | Show or hide living people's dates and biographies in this browser, download a private backup, see version history, export GEDCOM, and import a GEDCOM or backup. |
 
 ## Quick start
@@ -119,6 +120,26 @@ Every parent and sibling link shows **Confirmed**, **Probable** or **Tentative**
 
 A link's `type` describes the person in `to`. For example, a `nephew` link from A to B means B is A's nephew.
 
+### Stories
+
+The Stories page needs no setup. It is built from the archive each time it opens:
+
+- a person with a biography becomes a life story, with the pictures from their linked records
+- a record with a picture and at least 140 characters of detail becomes a photograph story
+- place notes and research branches become place and family line stories
+
+Hiding living people's details hides their stories too.
+
+Records in `archive.json` can carry these optional text fields. Without them the site works out a sensible value.
+
+| Field | What it does |
+| --- | --- |
+| `credit` | The photo credit. Defaults to `source`. |
+| `licence` | The photo licence, shown after the credit. `license` and `rights` also work. |
+| `type` | The type shown in the Records filter. Otherwise it is guessed from the title, then the source. |
+| `priority` | `High`, `Medium` or `Low` in Research. Otherwise conflicts come first, and direct ancestors move up one level. |
+| `status` | The status shown in Research. Otherwise it follows the grade, the next step and your review flag. |
+
 ### Family sides
 
 ```json
@@ -130,7 +151,7 @@ A link's `type` describes the person in `to`. For example, a `nephew` link from 
 
 Each side needs a `label` and a `title`. `surname` replaces the header name and defaults to `familyName`. Leave out `sides` to hide the switch.
 
-A side shows the first person in the archive, their siblings, and everyone linked to them through their father or mother: ancestors, their siblings, partners and descendants, including proposed links. It leaves out the other parent's side. Someone who married across the two sides appears on both. People with no link to either side appear only under Both. The first parent recorded for a person counts as the father and the second as the mother, as in a GEDCOM import. The switch changes only the tree views; People, Records, search, backups and exports always cover everyone. The choice is kept in the address, for example `?side=maternal`.
+A side shows the first person in the archive, their siblings, and everyone linked to them through their father or mother: ancestors, their siblings, partners and descendants, including proposed links. It leaves out the other parent's side. Someone who married across the two sides appears on both. People with no link to either side appear only under Both. The first parent recorded for a person counts as the father and the second as the mother, as in a GEDCOM import. The switch changes only the tree views. People and Research have their own side filter, and Records, search, backups and exports always cover everyone. The choice is kept in the address, for example `?side=maternal`.
 
 ## Keep it free and private
 

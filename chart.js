@@ -24,6 +24,23 @@ function linkMarks(mode,nodes,edges,widthOf){
   }
   return marks;
 }
+// The smallest zoom at which names on the cards are comfortable to read.
+const READABLE=.85;
+// Opens on the largest of these areas that stays readable. A large tree never opens zoomed out to fit.
+function landingView(frame,boxes,root,max=1){
+  for(const box of boxes){const view=frame(box,max);if(view.z>=READABLE)return view}
+  return {x:root.x,y:root.y,z:READABLE};
+}
+function boxAround(nodes){
+  const x=nodes.map(n=>n.x),y=nodes.map(n=>n.y),left=Math.min(...x)-98,top=Math.min(...y)-38;
+  return {x:left,y:top,width:Math.max(...x)+98-left,height:Math.max(...y)+38-top};
+}
+function generationName(depth,root){
+  const up=['Parents','Grandparents','Great-grandparents'],down=['Children','Grandchildren','Great-grandchildren'];
+  if(!depth)return root+'’s generation';
+  const n=Math.abs(depth),names=depth>0?up:down;
+  return names[n-1]||(n-2)+'× '+names[2].toLowerCase();
+}
 function chartStop(){familyCamera?.stop();familyCamera=null}
 // The band of the chart left clear by the overlays along its top and bottom edges.
 function clearBand(rects,height){
@@ -130,15 +147,15 @@ function archiveCamera(svg, world, bounds, initial, draw, photo=false, overlays=
   svg.ondblclick=e=>{if(!e.target.closest('[data-act]'))zoom(1.8,...pos(e),true)};
   svg.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey)return;
-    const k=e.key,cmd={'+':'plus','=':'plus','-':'minus','0':'fit','Home':'fit'}[k];
-    if(cmd){e.preventDefault();action(cmd);return}
+    const k=e.key,cmd={'+':'plus','=':'plus','-':'minus','0':'fit','Home':photo?'fit':'core'}[k];
+    if(cmd){e.preventDefault();if(cmd==='core')chartAction('chart','core');else action(cmd);return}
     if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))return;
     e.preventDefault();const d=85/state.z;
     centre(state.x+(k==='ArrowRight'?d:k==='ArrowLeft'?-d:0),state.y+(k==='ArrowDown'?d:k==='ArrowUp'?-d:0),state.z,false);
   });
   size();
   const observer=new ResizeObserver(size);observer.observe(svg);
-  return {action,centre,state,stop(){ended=true;observer.disconnect();stopFrame()}};
+  return {action,centre,state,frame:frameBox,stop(){ended=true;observer.disconnect();stopFrame()}};
 }
 function chartAction(a,b,c){
   if(a!=='chart'){c=b;b=a}
@@ -149,6 +166,10 @@ function chartAction(a,b,c){
     document.querySelector('.switcher [aria-pressed="true"]')?.focus({preventScroll:true});
   } else if(b==='target'&&familyCamera?.selected){
     const n=familyCamera.selected;familyCamera.centre(n.x,n.y,Math.max(1,familyCamera.state.z));
+  }
+  else if(b==='core'&&familyCamera){
+    const {x,y,z}=familyCamera.landing();familyCamera.centre(x,y,z);
+    if($('jump'))$('jump').value='';
   }
   else familyCamera?.action(b);
 }
@@ -173,6 +194,32 @@ function chart(reset=true){
     if(unsure)maybe.set(to,level);
     return {weight:onpath?2:hot?1:0,html:'<path aria-hidden="true" vector-effect="non-scaling-stroke" class="tie'+(unsure?' maybe '+level.toLowerCase():'')+(hot?' hot':'')+(onpath?' route':route?' fade':'')+'" d="'+e.d+'"><title>'+esc(linkLabel(e))+'</title></path>'};
   });
+  // Tree and Graph are drawn around the first person in the archive, Pedigree and Fan around the selected one.
+  const root=(tree||graph)&&by.get(Object.keys(people)[0])||active;
+  const direct=reach([root.id],id=>people[id].parents.filter(v=>by.has(v)));
+  function jumpSelect(){
+    const depths=[...new Set(nodes.map(n=>n.depth))].sort((a,b)=>b-a);
+    const option=(value,name,count)=>'<option value="'+value+'">'+esc(name)+' ('+count+')</option>';
+    const branches=(D.branches||[]).map(([name],i)=>[i,name,branchPeople(i).filter(id=>by.has(id)).length]).filter(b=>b[2]);
+    return '<select id="jump" aria-label="Jump to a generation or branch"><option value="">Jump to…</option><optgroup label="Generations">'+
+      depths.map(d=>option('g'+d,generationName(d,people[root.id].name.split(' ')[0]),nodes.filter(n=>n.depth===d).length)).join('')+'</optgroup>'+
+      (branches.length?'<optgroup label="Branches">'+branches.map(([i,name,count])=>option('b'+i,name,count)).join('')+'</optgroup>':'')+'</select>';
+  }
+  // Rows and branches can be far wider than the screen, so a jump lands on one relative at a readable size.
+  function jump(value){
+    const at=Number(value.slice(1)),members=value[0]==='b'?branchPeople(at).map(id=>by.get(id)).filter(Boolean):nodes.filter(n=>n.depth===at);
+    if(!value||!members.length)return;
+    const view=familyCamera.frame(boxAround(members),1);
+    if(view.z>=READABLE)return familyCamera.centre(view.x,view.y,view.z);
+    const line=members.filter(n=>direct.has(n.id)),pool=line.length?line:members;
+    const x=value[0]==='b'?pool.reduce((sum,n)=>sum+n.x,0)/pool.length:familyCamera.state.x;
+    const n=pool.reduce((a,b)=>Math.abs(b.x-x)<Math.abs(a.x-x)?b:a);
+    familyCamera.centre(n.x,n.y,Math.max(READABLE,Math.min(1,familyCamera.state.z)));
+  }
+  function landing(frame){
+    const kin=familyLinks(people,edges)[root.id],at=ids=>[root,...ids.map(id=>by.get(id)).filter(Boolean)];
+    return landingView(frame,[result.bounds,boxAround(at([...kin.parents,...kin.siblings,...kin.partners,...kin.children])),boxAround(at([...kin.parents]))],root,graph?.95:1); // Under 100% the graph uses short certainty marks.
+  }
   const labels={tree:'Tree',graph:'Graph',pedigree:'Pedigree',fan:'Fan'};
   const toggles=Object.entries(labels).map(([id,label])=>'<button type="button" data-act="chart:mode:'+id+'" aria-pressed="'+(mode===id)+'">'+icon(id)+label+'</button>').join('');
   const sides=siteConfig.sides&&{paternal:siteConfig.sides.paternal.label,maternal:siteConfig.sides.maternal.label,both:'Both'};
@@ -180,7 +227,8 @@ function chart(reset=true){
   const controls='<div class="float switcher" role="group" aria-label="Tree view">'+toggles+'</div>'+
     '<div class="float legend">'+btn('legend',icon('info')+'<span class="sample" aria-hidden="true"></span><span class="extra">Certainty key</span>','','Certainty key')+'</div>'+
     '<div class="float trace">'+(route?btn('clearTrace',icon('close')+'<span class="extra">Clear path</span>','','Clear highlighted path'):btn('trace',icon('trace')+'<span class="extra">Trace connection</span>','','Trace a connection'))+'</div>'+
-    '<div class="float zoom" role="group" aria-label="View controls">'+tool('target','Centre on selection')+'<span class="divider"></span>'+tool('minus','Zoom out')+'<output aria-live="off" id="scale"></output>'+tool('plus','Zoom in')+tool('fit','Fit all visible people')+'</div>';
+    '<div class="float guide" role="group" aria-label="Find your place">'+btn('chart:core',icon('home')+'<span class="wide">Re-centre on core family</span><span class="brief">Core family</span>','','Re-centre on core family')+btn('chart:fit',icon('fit')+'Fit all','','Fit all '+nodes.length+' people')+jumpSelect()+'</div>'+
+    '<div class="float zoom" role="group" aria-label="Zoom">'+tool('target','Centre on selection')+'<span class="divider"></span>'+tool('minus','Zoom out')+'<output aria-live="off" id="scale"></output>'+tool('plus','Zoom in')+'</div>';
   const sideSwitch=sides?'<div class="float sides" role="group" aria-label="Family side">'+Object.entries(sides).map(([id,label])=>'<button type="button" data-act="side:'+id+'" aria-pressed="'+(side===id)+'">'+esc(label)+'</button>').join('')+'</div>':'';
   const measure=document.createElement('canvas').getContext('2d');
   function widthOf(s,size=15){measure.font='600 '+size+'px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';return measure.measureText(s).width}
@@ -228,7 +276,7 @@ function chart(reset=true){
       '<g class="short"><circle r="9"/><text y="4.5" text-anchor="middle">'+{Confirmed:'✓',Probable:'≈',Tentative:'?'}[level]+'</text></g>'+
       '<g class="long"><rect x="'+(-wide/2)+'" y="-8.5" width="'+wide+'" height="17" rx="8.5"/><text y="4" text-anchor="middle">'+level+'</text></g></g></g>';
   }).join('');
-  $('main').innerHTML='<section class="canvas '+mode+'" aria-label="'+labels[mode]+' view"><svg id="chart" role="group" tabindex="0" aria-label="'+labels[mode]+', '+nodes.length+' people. Arrow keys pan. Tab to a person, move between people with arrows and press Enter to open. Plus and minus zoom, zero fits."><g id="world">'+(fan?'':edgeHtml.sort((a,b)=>a.weight-b.weight).map(x=>x.html).join(''))+nodeHtml+markHtml+'</g></svg>'+controls+(siteConfig.intro?'<p class="float archive-intro">'+esc(siteConfig.intro)+'</p>':'')+'</section>'+sideSwitch;
+  $('main').innerHTML='<section class="canvas '+mode+'" aria-label="'+labels[mode]+' view"><svg id="chart" role="group" tabindex="0" aria-label="'+labels[mode]+', '+nodes.length+' people. Arrow keys pan. Tab to a person, move between people with arrows and press Enter to open. Plus and minus zoom, Home returns to the core family, zero fits all."><g id="world">'+(fan?'':edgeHtml.sort((a,b)=>a.weight-b.weight).map(x=>x.html).join(''))+nodeHtml+markHtml+'</g></svg>'+controls+(siteConfig.intro?'<p class="float archive-intro">'+esc(siteConfig.intro)+'</p>':'')+'</section>'+sideSwitch;
   const svg=$('chart'),scale=$('scale'),els=[...svg.querySelectorAll('.node')];
   const labelsByPriority=graph?nodes.map((n,i)=>({n,text:els[i].querySelector('.caption'),initial:els[i].querySelector('.initial'),rank:n===active?-20:route?.has(n.id)?-10:near.has(n.id)?-6:n.branch===0?-2:n.depth})).sort((a,b)=>a.rank-b.rank):[];
   let lastZ=0;
@@ -264,7 +312,7 @@ function chart(reset=true){
       }
     }
     if(chosen!==Object.keys(people)[0]&&(tree||graph))return {x:active.x,y:active.y,z:Math.min(1.1,w/330)};
-    return null;
+    return landing(frameBox);
   }
   let current=nodes.indexOf(active);
   function select(i){
@@ -296,6 +344,8 @@ function chart(reset=true){
     lastView={mode,focus:chosen,state:{x,y,z}};
   },false,$('main').querySelectorAll('.float'),graph?48:20); // Graph captions reach past the layout bounds.
   familyCamera.selected=active;
+  familyCamera.landing=()=>landing(familyCamera.frame);
+  $('jump').onchange=e=>jump(e.target.value);
 }
 // Shows a list of {url,title,note} full screen, starting at one of them.
 function viewImages(list,start=0){

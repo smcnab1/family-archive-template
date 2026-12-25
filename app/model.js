@@ -91,6 +91,14 @@ function apply(s){
  const m=compose(s);state=s;people=m.pp;records=m.rr;edges=m.links;
  if(!people[chosen])chosen=Object.keys(people)[0]||''
 }
+// Lists worked out from the archive are kept until it changes. apply() always replaces people.
+const derived=new Map();let derivedFrom;
+function derive(key,build){
+ if(derivedFrom!==people){derived.clear();derivedFrom=people}
+ key+=showLiving;if(!derived.has(key))derived.set(key,build());return derived.get(key)
+}
+const locations=p=>[...new Set([p.place,p.location].filter(Boolean).flatMap(v=>v.split(' · ')).filter(v=>v!=='Family account'))];
+const placeNames=()=>derive('places',()=>[...new Set([...Object.keys(D.townRefs||{}),...Object.keys(D.placeNotes||{}),...Object.values(people).flatMap(locations)])].sort());
 function findPath(start,end,all=true){
  let visited=new Map([[start,null]]),queue=[start];
  for(const k of queue){

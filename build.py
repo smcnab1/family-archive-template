@@ -37,7 +37,7 @@ for mode, selector in [('light', ':root'), ('dark', ':root[data-theme=dark]')]:
 def js(value):
     return json.dumps(value, ensure_ascii=True).replace('<', '\\u003c')
 
-modules = ('app/model', 'app/ui', 'app/edit', 'app/manage', 'ged', 'layouts', 'sides', 'chart', 'records', 'app/events')
+modules = ('app/model', 'app/ui', 'app/edit', 'app/manage', 'ged', 'layouts', 'sides', 'chart', 'records', 'browse', 'stories', 'triage', 'app/events')
 code = 'const siteConfig = ' + js(config) + ';\n' + '\n;\n'.join(
     Path(module + '.js').read_text(encoding='utf-8') for module in modules
 )
