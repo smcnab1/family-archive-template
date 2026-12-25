@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const model=fs.readFileSync('app/model.js','utf8'),chartJs=fs.readFileSync('chart.js','utf8'),layoutJs=fs.readFileSync('layouts.js','utf8');
+const model=fs.readFileSync('app/model.js','utf8'),chartJs=fs.readFileSync('chart.js','utf8'),layoutJs=fs.readFileSync('layouts.js','utf8'),sidesJs=fs.readFileSync('sides.js','utf8');
 let W=1200,H=720,map={},focus;
 class Element {
  constructor(id){this.id=id;this.events={};this.attrs={};this.children=[];this.style={};if(id)map[id]=this}
@@ -36,7 +36,7 @@ const icon=s=>s,btn=(a,b)=>'<button data-act="'+a+'">'+b+'</button>';
 const main=new Element('main'),viewer=new Element('viewer');
 const siteConfig=JSON.parse(fs.readFileSync('family.config.json','utf8'));
 const D0=JSON.parse(fs.readFileSync('sample-data/archive.json','utf8'));
-eval(model+'\n'+layoutJs+'\n'+chartJs+'\n'+`
+eval(model+'\n'+layoutJs+'\n'+sidesJs+'\n'+chartJs+'\n'+`
  D=D0;apply(empty());
  const ancestorIds=new Set(['s']);for(const k of ancestorIds)for(const p of people[k].parents)if(p)ancestorIds.add(p);
  for(const viewport of [[320,443],[390,711],[768,891],[1024,700],[1440,880],[660,296]]){
@@ -70,6 +70,11 @@ eval(model+'\n'+layoutJs+'\n'+chartJs+'\n'+`
    assert.equal(count,trace.length-1);
  }
  console.log('Route highlight and reset passed');
+ trace=null;chosen='s';
+ for(side of ['paternal','maternal'])for(mode of ['tree','graph','pedigree','fan']){
+   chart();assert.deepEqual(new Set(map.chart.children.map(n=>n.key)),new Set(side==='paternal'?['s','a','g','lumen']:['s','co','reed','ivar']));
+ }
+ side='both';console.log('Side filter passed in every chart');
  viewImage('data:image/png;base64,AAAA','Viewer test');assert.ok(viewer.open && readerCamera.state.z>0);viewer.close();assert.ok(!viewer.open && !readerCamera);
  D={...D0,people:{},relationships:[],library:[]};apply(empty());chart();
  assert.match(main.html,/Import a GEDCOM/);

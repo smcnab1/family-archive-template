@@ -2,6 +2,10 @@
   "siteTitle": "Example Family Archive",
   "familyName": "Example",
   "intro": "Explore this fictional tree, or import your own GEDCOM in Archive settings.",
+  "sides": {
+    "paternal": { "label": "Paternal", "surname": "Example", "title": "Example Family Archive" },
+    "maternal": { "label": "Maternal", "surname": "Sample", "title": "Sample Family Archive" }
+  },
   "theme": {
     "light": { "primary": "#165646", "accent": "#8d5721", "background": "#f6f7f3" },
     "dark": { "primary": "#9cd9be", "accent": "#e7bb85", "background": "#111d1a" }

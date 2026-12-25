@@ -40,8 +40,8 @@ function linkEditor(id,idx){
   l.tentative=fd.get('confidence')==='maybe';l.refs=fd.get('refs').trim().split(/\s+/).filter(Boolean);
   if(l.refs.some(k=>!records.some(r=>r.id===k)))throw Error('Use existing record IDs.');
   if(!e&&l.type==='parent'){
-   let pa=people[l.from].parents.filter(Boolean);if(pa.length>=2)throw Error('Two parents are already linked. Review those links first.');
-   (s.people[l.from]||={}).parents=pa.concat(l.to)
+   const [father,mother]=people[l.from].parents;if(father&&mother)throw Error('Two parents are already linked. Review those links first.');
+   (s.people[l.from]||={}).parents=father?[father,l.to]:[l.to,mother||null]
   }
   s.links[linkKey(l)]=l;change(s,'Reviewed family relationship');trace=null;dismiss();render(false);openView('person',id,'Family')
  })

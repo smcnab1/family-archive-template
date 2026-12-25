@@ -115,11 +115,11 @@ function chartAction(a,b,c){
 function chart(reset=true){
   chartStop();
   if(!Object.keys(people).length){
-    $('main').innerHTML='<section class="wrap"><h1>'+esc(siteConfig.siteTitle)+'</h1><p>'+esc(siteConfig.intro)+'</p>'+(readOnly()?'':btn('settings','Import a GEDCOM','primary')+btn('addPerson','Add a person','border'))+'</section>';
+    $('main').innerHTML='<section class="wrap"><h1>'+esc(sideNames(siteConfig,side).title)+'</h1><p>'+esc(siteConfig.intro)+'</p>'+(readOnly()?'':btn('settings','Import a GEDCOM','primary')+btn('addPerson','Add a person','border'))+'</section>';
     return;
   }
   const graph=mode==='graph',fan=mode==='fan',tree=mode==='tree';
-  const result=layout(mode,people,edges,chosen),nodes=result.nodes;
+  const result=layout(mode,sidePeople(people,side),edges,chosen),nodes=result.nodes;
   const by=new Map(nodes.map(n=>[n.id,n])),active=by.get(chosen)||nodes[0];
   const route=trace?.length?new Set(trace):null;
   const near=new Set([chosen]),maybe=new Set();
@@ -134,11 +134,13 @@ function chart(reset=true){
   });
   const labels={tree:'Tree',graph:'Graph',pedigree:'Pedigree',fan:'Fan'};
   const toggles=Object.entries(labels).map(([id,label])=>'<button type="button" data-act="chart:mode:'+id+'" aria-pressed="'+(mode===id)+'">'+icon(id)+label+'</button>').join('');
+  const sides=siteConfig.sides&&{paternal:siteConfig.sides.paternal.label,maternal:siteConfig.sides.maternal.label,both:'Both'};
   const tool=(id,label)=>btn('chart:'+id,icon(id),'icon',label);
   const controls='<div class="float switcher" role="group" aria-label="Tree view">'+toggles+'</div>'+
     '<div class="float legend">'+btn('legend',icon('info')+'<span class="sample" aria-hidden="true"></span><span class="extra">Proposed links</span>','','Relationship key')+'</div>'+
     '<div class="float trace">'+(route?btn('clearTrace',icon('close')+'<span class="extra">Clear path</span>','','Clear highlighted path'):btn('trace',icon('trace')+'<span class="extra">Trace connection</span>','','Trace a connection'))+'</div>'+
-    '<div class="float zoom" role="group" aria-label="View controls">'+tool('target','Centre on selection')+'<span class="divider"></span>'+tool('minus','Zoom out')+'<output aria-live="off" id="scale"></output>'+tool('plus','Zoom in')+tool('fit','Fit all visible people')+'</div>';
+    '<div class="float zoom" role="group" aria-label="View controls">'+tool('target','Centre on selection')+'<span class="divider"></span>'+tool('minus','Zoom out')+'<output aria-live="off" id="scale"></output>'+tool('plus','Zoom in')+tool('fit','Fit all visible people')+'</div>'+
+    (sides?'<div class="float sides" role="group" aria-label="Family side">'+Object.entries(sides).map(([id,label])=>'<button type="button" data-act="side:'+id+'" aria-pressed="'+(side===id)+'">'+esc(label)+'</button>').join('')+'</div>':'');
   const measure=document.createElement('canvas').getContext('2d');
   function widthOf(s,size=15){measure.font='600 '+size+'px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';return measure.measureText(s).width}
   function shorten(text,w,size){
