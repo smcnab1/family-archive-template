@@ -28,16 +28,17 @@ function profileEditor(k){
   change(next,k?'Edited profile':'Added person');chosen=id;trace=null;dismiss();render(false);openView('person',id)
  })
 }
+const confidence={maybe:'Tentative',probable:'Probable',direct:'Confirmed'};
 function linkEditor(id,idx){
  if(readOnly())return;
  const e=idx==='Overview'?null:edges[+idx],p=people[id];
- panel(e?'Review relationship':'Link a relative',form('<p>Relationship to <strong>'+esc(p.name)+'</strong></p>'+(e?personRow(other(e,id),relation(e,id)):'<label>Relative<select name="relative">'+personOptions('',id)+'</select></label><label>Relationship<select name="type"><option value="parent">Parent</option><option value="child">Child</option><option value="sibling">Sibling</option><option value="partner">Partner</option></select></label>')+'<label>Confidence<select name="confidence"><option value="maybe">Proposed</option><option value="direct" '+(e&&!e.tentative?'selected':'')+'>Established or family account</option></select></label>'+inputField('assessment','Why is this link supported?',e?.assessment||'','area','required')+inputField('refs','References to check, separated by spaces',e?.refs.join(' ')||''),'Save relationship')+(e?btn('unlink:'+idx,'Remove link from active tree','danger full'):btn('addPerson','Add a new person first','full')));
+ panel(e?'Review relationship':'Link a relative',form('<p>Relationship to <strong>'+esc(p.name)+'</strong></p>'+(e?personRow(other(e,id),relation(e,id)):'<label>Relative<select name="relative">'+personOptions('',id)+'</select></label><label>Relationship<select name="type"><option value="parent">Parent</option><option value="child">Child</option><option value="sibling">Sibling</option><option value="partner">Partner</option></select></label>')+'<label>Certainty<select name="confidence">'+Object.entries(confidence).map(([k,level])=>'<option value="'+k+'"'+(e&&linkCertainty(e)===level?' selected':'')+'>'+level+(k==='direct'?' or family account':'')+'</option>').join('')+'</select></label>'+inputField('assessment','Why is this link supported?',e?.assessment||'','area','required')+inputField('refs','References to check, separated by spaces',e?.refs.join(' ')||''),'Save relationship')+(e?btn('unlink:'+idx,'Remove link from active tree','danger full'):btn('addPerson','Add a new person first','full')));
  submit(fd=>{
   const s=copy(state),target=fd.get('relative'),type=fd.get('type');
   if(!e&&edges.some(x=>[x.from,x.to].includes(id)&&other(x,id)===target))throw Error('These people already have a direct link. Review it in Family.');
   const l=e?{...e}:type==='child'?{type:'parent',from:target,to:id}:{type,from:id,to:target};
   l.assessment=fd.get('assessment').trim();if(!l.assessment)throw Error('Add an explanation.');
-  l.tentative=fd.get('confidence')==='maybe';l.refs=fd.get('refs').trim().split(/\s+/).filter(Boolean);
+  l.certainty=confidence[fd.get('confidence')];l.tentative=l.certainty!=='Confirmed';l.refs=fd.get('refs').trim().split(/\s+/).filter(Boolean);
   if(l.refs.some(k=>!records.some(r=>r.id===k)))throw Error('Use existing record IDs.');
   if(!e&&l.type==='parent'){
    const [father,mother]=people[l.from].parents;if(father&&mother)throw Error('Two parents are already linked. Review those links first.');

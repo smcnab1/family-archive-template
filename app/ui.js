@@ -8,6 +8,7 @@ const icons={
  records:'M3 5h7l2 2h9v13H3zM3 10h18',
  research:'M3 6a2 2 0 0 1 2-2h14v16H5a2 2 0 0 1-2-2zM3 17h16M8 8h7m-7 4h4',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
+ about:'M4 10q4-5 8-1t8-1M4 17q4-5 8-1t8-1',question:'M8 8.5a4 4 0 1 1 6 3.4q-2 1.1-2 3.1M12 19v.2',file:'M6 3h8l5 5v13H6zM14 3v5h5',
  plus:'M5 12h14M12 5v14',minus:'M5 12h14',close:'M5 5l14 14M5 19 19 5',next:'M9 6l6 6-6 6',back:'M15 6l-6 6 6 6',check:'M4 13l5 5L20 6',cloud:'M6 18a5 5 0 1 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8h-1M8 14l3 3 5-6',
  warn:'M12 3 2 21h20zM12 10v4m0 3v.1',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6M7 10h6m-3-3v6',
  fit:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5',target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5M12 11v2',
@@ -73,9 +74,9 @@ function showPanel(restore=false){
   if(page==='Tree'&&$('chart'))chart(false)
  }else if(type==='search'){
   panel('Search the archive','<input type="search" autofocus id="query" aria-label="Search the archive" value="'+esc(v.query||'')+'" placeholder="Name, place, year or reference"><small role="status" id="total"></small><div id="hits" class="list"></div>',true);$('query').oninput=searchHits;searchHits()
- }else if(type==='doc')panel('Evidence · '+id,recordDetail(id));
+ }else if(type==='doc')panel('Record '+id,recordDetail(id));
  else if(type==='add')panel('Add to archive',btn('addPerson',icon('people')+'New person','entry')+(chosen?btn('connect:'+chosen,icon('trace')+'Relationship','entry'):'')+btn('newRecord',icon('records')+'Research record','entry'),true);
- else if(type==='legend')panel('Reading the tree','<h2>'+Object.keys(people).length+' people</h2><p>'+edges.length+' links · '+records.length+' records</p><p>Solid lines show family accounts or an explicit relationship. Dashed lines show proposed connections. Open a profile and choose Family for the evidence behind each link.</p><p>Colours group branches. They do not measure certainty. Tree and Graph include everyone'+(side==='both'?'':' on the selected side. The totals above cover the whole archive')+'. Pedigree and Fan follow the selected person’s parents.</p><p>Drag to move. Pinch or scroll to zoom. Use the arrow keys to explore people and Enter to open a profile.</p>'+btn('home',icon('home')+'Return to tree','primary'),true);
+ else if(type==='legend')panel('Reading the tree','<h2>'+Object.keys(people).length+' people</h2><p>'+edges.length+' links · '+records.length+' records</p><h3>Certainty</h3><dl class="key"><dt>'+certaintyBadge('Confirmed')+'</dt><dd>A family account or an explicit record. Solid line.</dd><dt>'+certaintyBadge('Probable')+'</dt><dd>Several clues agree. Long dashes.</dd><dt>'+certaintyBadge('Tentative')+'</dt><dd>Possible, or still to be checked. Short dashes.</dd></dl><p>Every parent and sibling link carries one of these. In Graph they shrink to symbols until you zoom in. Open a profile and choose Family for the evidence behind each link.</p><p>Colours group branches. They do not measure certainty. Tree and Graph include everyone'+(side==='both'?'':' on the selected side. The totals above cover the whole archive')+'. Pedigree and Fan follow the selected person’s parents.</p><p>Drag to move. Pinch or scroll to zoom. Use the arrow keys to explore people and Enter to open a profile.</p>'+btn('home',icon('home')+'Return to tree','primary'),true);
  else if(type==='trace')traceForm(id||chosen);
  else if(type==='edit')profileEditor(id);
  else if(type==='connect')linkEditor(id,tab);
@@ -84,24 +85,46 @@ function showPanel(restore=false){
  if(restore)$('panel').scrollTop=v.scroll||0
 }
 const other=(e,k)=>e.from===k?e.to:e.from;
-const relation=(e,k)=>e.type==='parent'?(e.from===k?'Parent':'Child'):e.type==='granddaughter'?(e.from===k?'Granddaughter':'Grandparent'):e.type==='partner'?'Partner':'Sibling';
+const certaintyIcons={Confirmed:'check',Probable:'about',Tentative:'question'};
+const certaintyBadge=level=>'<span class="cert '+level.toLowerCase()+'">'+icon(certaintyIcons[level])+level+'</span>';
+const kinHead=(name,level)=>'<div class="row spread kin"><strong>'+esc(name)+'</strong>'+certaintyBadge(level)+'</div>';
 function heldNotes(id){
  const notes=(D.heldAssociations||[]).filter(e=>e.from===id||e.to===id)
  return notes.length?'<h3>Reported associations</h3><p class="muted">These notes do not create routes in the tree.</p>'+notes.map(e=>'<div class="block">'+personRow(other(e,id),e.type==='parent'?(e.from===id?'Possible parent':'Possible child'):e.type==='grandson'?(e.from===id?'Recorded grandson':'Recorded grandparent'):e.type==='spouse'?'Reported spouse':'Shared memorial')+'<p>'+esc(e.assessment)+'</p><details><summary>Review sources</summary>'+e.refs.map(recordRow).join('')+'</details></div>').join(''):''
+}
+// An inferred sibling is only as certain as the weaker of the two links to the shared parent.
+function sharedCertainty(a,b){
+ const link=(child,parent)=>linkCertainty(edges.find(e=>e.type==='parent'&&e.from===child&&e.to===parent)||{});
+ return people[a].parents.filter(v=>v&&people[b].parents.includes(v)).map(v=>weakest(link(a,v),link(b,v))).sort((x,y)=>levels.indexOf(x)-levels.indexOf(y))[0]
+}
+const profileFields={name:'Name',dates:'Dates',born:'Born',died:'Died',place:'Place',location:'Location',story:'Biography',source:'Source',url:'Source link',notes:'Private notes',photo:'Photograph',scan:'Attached document',parents:'Parents'};
+// The saved state holds each edited field and link, so this needs no request. Values stay out: they may belong to a living person.
+function profileEdits(id){
+ const fields=Object.keys(state.people[id]||{}).map(k=>profileFields[k]),out=[];
+ if(fields.length)out.push('<strong>'+(D.people[id]?'Profile edited':'Profile added here')+'</strong><small>'+esc(fields.join(', '))+'</small>');
+ for(const e of Object.values(state.links))if([e.from,e.to].includes(id))out.push('<div class="row spread"><strong>'+esc((e.hidden?'Link removed: ':'Link edited: ')+relation(e,id).toLowerCase()+', '+people[other(e,id)].name)+'</strong>'+(e.hidden?'':certaintyBadge(linkCertainty(e)))+'</div><small>'+esc(e.assessment)+'</small>');
+ return out
+}
+function certaintyPanel(id,refs,meaning){
+ const edits=profileEdits(id),p=people[id];
+ return '<section class="note certainty" aria-label="Certainty"><div class="row spread"><h3>Certainty</h3>'+certaintyBadge(personCertainty(p))+'</div><p><strong>Assessed as: '+esc(p.grade||'Not assessed')+'.</strong> '+esc(meaning)+'</p>'+
+  regDetails('Source records ('+refs.length+')',refs.map(r=>recordRow(r.id)).join(''),refs.length<5)+
+  regDetails('Edits in this archive ('+edits.length+')',edits.length&&edits.map(html=>'<div class="edit">'+html+'</div>').join('')+(readOnly()?'':btn('history',icon('clock')+'Version history')),edits.length>0&&edits.length<5)+
+  (refs.length||edits.length?'':'<p class="muted">No source records or edits are linked to this person yet.</p>')+'</section>'
 }
 function family(id){
  const ties=edges.filter(e=>[e.from,e.to].includes(id)),p=people[id],direct=ties.map(e=>other(e,id));
  const shared=ids().filter(k=>k!==id&&!direct.includes(k)&&people[k].parents.some(v=>v&&p.parents.includes(v)));
  return (readOnly()?'':btn('connect:'+id,icon('plus')+'Add relationship','border full'))+ties.map(e=>{
-  const k=other(e,id);return '<div class="block"><div class="eyebrow">'+relation(e,id)+(e.tentative?' · Proposed':'')+'</div>'+personRow(k)+'<p class="muted">'+esc(e.assessment)+'</p>'+(e.refs.length?'<details><summary>References to check</summary><small>These records relate to the two profiles. Some do not address this link directly.</small>'+e.refs.map(recordRow).join('')+'</details>':'')+(readOnly()?'':btn('linkEdit:'+id+':'+edges.indexOf(e),icon('edit')+'Review link','border'))+'</div>'
- }).join('')+(shared.length?'<h3>Shared parent in this tree</h3><p class="muted">Inferred from the links shown above.</p>'+shared.map(k=>personRow(k)).join(''):'')
+  const k=other(e,id);return '<div class="block">'+kinHead(relation(e,id),linkCertainty(e))+personRow(k)+'<p class="muted">'+esc(e.assessment)+'</p>'+(e.refs.length?'<details><summary>References to check</summary><small>These records relate to the two profiles. Some do not address this link directly.</small>'+e.refs.map(recordRow).join('')+'</details>':'')+(readOnly()?'':btn('linkEdit:'+id+':'+edges.indexOf(e),icon('edit')+'Review link','border'))+'</div>'
+ }).join('')+(shared.length?'<h3>Shared parent in this tree</h3><p class="muted">Inferred from the links shown above.</p>'+shared.map(k=>'<div class="block">'+kinHead('Sibling',sharedCertainty(id,k))+personRow(k)+'</div>').join(''):'')
 }
 function profile(id,tab){
  const p=shown(id),ps=D.people[id],hidden=isHidden(id),refs=p.refs.map(k=>records.find(r=>r.id===k)).filter(Boolean);
  const grade={Lead:'A research lead. The proposed identity or connection still needs checking. See Family for reported associations and Evidence for the source limits.',Family:'Based on the family account. Check individual relationships for supporting documents.',Probable:'Several clues agree. A direct link is still missing.',Candidate:'A possible match. The identity remains unconfirmed.',Disputed:'The records conflict. Read the alternatives before relying on this identity.',Personal:'An addition to the archive. Check its source before drawing conclusions.','Parents named':'The entry names parents. Identity across different records still needs checking.'}[p.grade]||'Read the evidence and limits below. This assessment applies to the person, not every relationship.';
  let info='';
  if(tab==='Overview'){
-  info='<p class="copy">'+esc(p.story||(hidden?'Living people’s details are hidden. Change this in Archive settings.':'No biography recorded.'))+'</p><div class="note"><strong>'+esc(p.grade)+'</strong><br>'+esc(grade)+'</div>';
+  info='<p class="copy">'+esc(p.story||(hidden?'Living people’s details are hidden. Change this in Archive settings.':'No biography recorded.'))+'</p>'+certaintyPanel(id,refs,grade);
   if(p.born||p.died||p.place)info+=[['Born',p.born],['Died',p.died],['Place',p.place]].filter(x=>x[1]).map(([a,b])=>'<div class="row spread"><strong>'+a+'</strong>'+esc(b)+'</div>').join('');
   if(p.source||urlOK(p.url))info+='<h3>Source note</h3><p class="copy">'+esc(p.source||'')+'</p>'+external(p.url,'Open source');
   if(p.scan)info+=btn('scan:'+id,icon('records')+'Attached document','border full');
@@ -113,17 +136,17 @@ function profile(id,tab){
   const events=[...refs.filter(r=>r.year).map(r=>[r.year,recordRow(r.id)]),...[['Birth',p.born],['Death',p.died]].filter(x=>x[1]).map(([k,d])=>[+(d.match(/\d{4}/)?.[0]||9999),'<p>'+k+' · '+esc(d)+'</p>'])].sort((a,b)=>a[0]-b[0]);
   info='<p>'+esc(dates(p))+'</p><p class="muted">Dates include linked records and publications. Some are possible matches.</p>'+events.map(x=>x[1]).join('')+refs.filter(r=>!r.year).map(r=>recordRow(r.id)).join('')
  }
- return '<div class="row spread">'+(p.photo?btn('photo:'+id,avatar(p,'big'),'','View photograph'):avatar(p,'big'))+(readOnly()?'':btn('edit:'+id,icon('edit')+'Edit','border'))+'</div><h2>'+esc(p.name)+'</h2><p class="muted">'+esc([dates(p),p.location||p.place].filter(Boolean).join(' · '))+'</p><div class="row">'+btn('focus:'+id,icon('target')+'Focus','primary flex')+btn('trace:'+id,icon('trace')+'Trace','border flex')+'</div>'+seg(['Overview','Family','Timeline','Evidence'],tab,'tab')+info
+ return '<div class="row spread">'+(p.photo?btn('photo:'+id,avatar(p,'big'),'','View photograph'):avatar(p,'big'))+(readOnly()?'':btn('edit:'+id,icon('edit')+'Edit','border'))+'</div><h2>'+esc(p.name)+'</h2><p class="muted">'+esc([dates(p),p.location||p.place].filter(Boolean).join(' · '))+'</p><div class="row overall">'+certaintyBadge(personCertainty(p))+'</div><div class="row">'+btn('focus:'+id,icon('target')+'Focus','primary flex')+btn('trace:'+id,icon('trace')+'Trace','border flex')+'</div>'+seg(['Overview','Family','Timeline','Evidence'],tab,'tab')+info
 }
 function personOptions(chosen='',omit=''){
  return ids().filter(k=>k!==omit).map(k=>'<option value="'+k+'" '+(chosen===k?'selected':'')+'>'+esc(people[k].name+' · '+dates(shown(k))+' ['+k+']')+'</option>').join('')
 }
 function traceForm(id){
- panel('Trace a connection','<div class="stack"><label>From<select id="start">'+personOptions(id)+'</select></label><label>To<select id="end">'+personOptions(ids().find(key=>key!==id))+'</select></label><label class="row"><input type="checkbox" id="proposed" checked> Include proposed links</label><div id="steps"></div></div>');
+ panel('Trace a connection','<div class="stack"><label>From<select id="start">'+personOptions(id)+'</select></label><label>To<select id="end">'+personOptions(ids().find(key=>key!==id))+'</select></label><label class="row"><input type="checkbox" id="proposed" checked> Include probable and tentative links</label><div id="steps"></div></div>');
  const draw=()=>{let a=$('start').value,b=$('end').value,t=findPath(a,b,$('proposed').checked);vTrace=t;
  $('steps').innerHTML=t?btn('showTrace',icon('graph')+'Show on graph','primary full')+t.map((k,i)=>{
- let e=i&&edges.find(x=>[x.from,x.to].includes(k)&&other(x,k)===t[i-1]&&($('proposed').checked||!x.tentative));
- return (e?'<h3>'+relation(e,t[i-1])+(e.tentative?' · Proposed':'')+'</h3><small>'+esc(e.assessment)+'</small>':'')+personRow(k)
+ let e=i&&edges.find(x=>[x.from,x.to].includes(k)&&other(x,k)===t[i-1]&&($('proposed').checked||linkCertainty(x)==='Confirmed'));
+ return (e?''+kinHead(relation(e,t[i-1]),linkCertainty(e))+'<small>'+esc(e.assessment)+'</small>':'')+personRow(k)
  }).join(''):'<p>No connection with these settings.</p>'};
  for(const id of ['start','end','proposed'])$(id).onchange=draw;draw()
 }
