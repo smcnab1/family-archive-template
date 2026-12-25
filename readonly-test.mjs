@@ -9,7 +9,7 @@ import worker, { serve } from './worker.js'
 const code = page.match(/<script id="code">([\s\S]*)<\/script>/)[1]
 const base = 'https://archive.example.test'
 
-async function open(demo) {
+async function open(demo, { search = '', sides = true } = {}) {
   const env = { ...fixture().env, ...(demo && { PUBLIC_DEMO: 'true' }) }
   const log = { writes: [], disk: 0 }
   const nodes = {}
@@ -27,7 +27,10 @@ async function open(demo) {
     getElementById: id => nodes[id] ??= element(),
     addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn) },
   }
+  const location = new URL(base + '/' + search)
+  const history = { replaceState: (state, title, url) => { location.href = String(url) } }
   const context = createContext({
+    location, history, URL, URLSearchParams,
     document, console, structuredClone, Blob, Headers, performance, crypto,
     window: { addEventListener() {}, matchMedia: () => ({ matches: true }) },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -38,14 +41,18 @@ async function open(demo) {
     async fetch(url, { method = 'GET', headers, body } = {}) {
       if (method !== 'GET') log.writes.push(method + ' ' + url)
       const request = new Request(base + url, { method, headers, body })
+      if (method !== 'GET') request.headers.set('Origin', base)
       return demo ? worker.fetch(request, env) : serve(request, env, 'user-1')
     },
   })
   const run = source => runInContext(source, context)
-  run(code)
+  run(sides ? code : code.replace(/^const siteConfig = (.*);\n/, (_, json) => {
+    const { sides, ...config } = JSON.parse(json)
+    return `const siteConfig = ${JSON.stringify(config)};\n`
+  }))
   for (let i = 0; i < 200 && !run('prepared'); i++) await new Promise(done => setTimeout(done, 5))
   assert.equal(run('prepared'), true)
-  return { run, log, nodes, listeners }
+  return { run, log, nodes, listeners, document, location }
 }
 
 function views({ run, nodes }) {
@@ -63,7 +70,7 @@ function views({ run, nodes }) {
   return out
 }
 
-const viewing = new Set(['home', 'page', 'settings', 'search', 'person', 'doc', 'tab', 'focus', 'trace', 'showTrace', 'clearTrace', 'chart',
+const viewing = new Set(['home', 'page', 'settings', 'search', 'person', 'doc', 'tab', 'focus', 'trace', 'showTrace', 'clearTrace', 'chart', 'side',
   'legend', 'close', 'back', 'theme', 'ged', 'view', 'scan', 'photo', 'rCSV', 'rClear', 'rSection'])
 const actions = html => [...html.matchAll(/data-act="([^":]+)/g)].map(m => m[1])
 const fields = /<form|<textarea|type="file"|id="(flag|memo|notes|status|syncStatus)"|Private notes|Save for review|Saved for review|My additions|Sync now/i
@@ -123,4 +130,57 @@ test('Edit entry points refuse in the read-only demo', async () => {
     assert.equal(run('current()?.type'), key === '/' ? 'search' : undefined, key)
     run('dismiss()')
   }
+})
+
+const drawn = app => [...app.nodes.main.innerHTML.matchAll(/data-act="person:([^"]+)"/g)].map(m => m[1]).sort()
+const everyone = ['a', 'co', 'g', 'ivar', 'lumen', 'reed', 's']
+
+test('The side switch filters the demo tree, renames the page and survives a reload', async () => {
+  const app = await open(true)
+  assert.equal(app.document.title, 'Example Family Archive')
+  assert.deepEqual(drawn(app), everyone)
+  const before = app.run('JSON.stringify([state,people,records,edges])')
+  await app.run(`action('side:maternal')`)
+  assert.deepEqual(drawn(app), ['co', 'ivar', 'reed', 's'])
+  assert.match(app.nodes.main.innerHTML, /data-act="side:maternal" aria-pressed="true"/)
+  assert.equal(app.location.search, '?side=maternal')
+  assert.equal(app.run('JSON.stringify([state,people,records,edges])'), before)
+
+  const again = await open(true, { search: app.location.search })
+  assert.equal(again.document.title, 'Sample Family Archive')
+  assert.equal(again.nodes.familyName.textContent, 'Sample')
+  assert.equal(again.nodes.brand.ariaLabel, 'Sample family tree')
+  assert.deepEqual(drawn(again), ['co', 'ivar', 'reed', 's'])
+  await again.run(`action('focus:g')`)
+  assert.deepEqual(drawn(again), everyone, 'Focusing on someone outside the side returns to Both')
+  assert.equal(again.run('chosen'), 'g')
+  assert.equal(again.document.title, 'Example Family Archive')
+  assert.equal(again.location.search, '')
+})
+
+test('Edits made in a side view save the whole archive', async () => {
+  const app = await open(false, { search: '?side=paternal' })
+  app.run(`change({...copy(state),people:{co:{notes:'Edited'}}},'Edit')`)
+  await app.run('flush()')
+  assert.deepEqual(app.log.writes, ['PUT /api/state'])
+  assert.equal(app.run('dirty'), false)
+  const saved = await app.run(`request('/api/state')`)
+  assert.equal(saved.data.people.co.notes, 'Edited')
+  assert.equal(app.run('Object.keys(people).length'), everyone.length)
+})
+
+test('Without sides there is no switch and the names stay as built', async () => {
+  const app = await open(true, { search: '?side=maternal', sides: false })
+  assert.doesNotMatch(app.nodes.main.innerHTML, /side:|class="float sides"/)
+  assert.deepEqual(drawn(app), everyone)
+  assert.equal(app.document.title, undefined)
+  assert.equal(app.nodes.familyName, undefined)
+})
+
+test('Adding a missing father keeps the mother on the maternal side', async () => {
+  const app = await open(false)
+  app.run(`change({...copy(state),people:{s:{parents:[null,'co']}}},'Edit')`)
+  app.run(`var save;submit=fn=>{save=fn};linkEditor('s','Overview')`)
+  app.run(`save(new Map([['relative','a'],['type','parent'],['confidence','maybe'],['assessment','Test'],['refs','']]))`)
+  assert.equal(app.run('JSON.stringify(people.s.parents)'), '["a","co"]')
 })

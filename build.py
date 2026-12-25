@@ -14,6 +14,15 @@ for field in ('siteTitle', 'familyName', 'intro'):
 for flag in ('sampleData', 'research'):
     if not isinstance(config['features'][flag], bool):
         raise ValueError(f'Expected a boolean for {flag}')
+if 'sides' in config:
+    if not isinstance(config['sides'], dict) or set(config['sides']) != {'paternal', 'maternal'}:
+        raise ValueError('Expected paternal and maternal in sides')
+    for side, names in config['sides'].items():
+        if not isinstance(names, dict):
+            raise ValueError(f'Expected label and title for sides.{side}')
+        for field in {'label', 'title'} | (names.keys() & {'surname'}):
+            if not isinstance(names.get(field), str) or not names[field].strip():
+                raise ValueError(f'Expected text for sides.{side}.{field}')
 
 styles = Path('app/style.css').read_text(encoding='utf-8')
 for mode, selector in [('light', ':root'), ('dark', ':root[data-theme=dark]')]:
@@ -28,7 +37,7 @@ for mode, selector in [('light', ':root'), ('dark', ':root[data-theme=dark]')]:
 def js(value):
     return json.dumps(value, ensure_ascii=True).replace('<', '\\u003c')
 
-modules = ('app/model', 'app/ui', 'app/edit', 'app/manage', 'ged', 'layouts', 'chart', 'records', 'app/events')
+modules = ('app/model', 'app/ui', 'app/edit', 'app/manage', 'ged', 'layouts', 'sides', 'chart', 'records', 'app/events')
 code = 'const siteConfig = ' + js(config) + ';\n' + '\n;\n'.join(
     Path(module + '.js').read_text(encoding='utf-8') for module in modules
 )

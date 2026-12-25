@@ -17,3 +17,7 @@ dialog{border:none;box-shadow:0 20px 80px #10231c24;color:var(--ink);padding:0;b
 #demo{flex:none;margin:0;padding:.45rem 1rem;text-align:center;font-size:.9rem;background:var(--soft);border-bottom:1px solid var(--line)}#demo a{display:inline;padding:0}body:has(#demo:not([hidden])){display:flex;flex-direction:column;height:calc(100dvh - var(--bottom))}#demo:not([hidden])+main{flex:1;height:auto;min-height:0}header{flex:none}
 .archive-intro{top:3.8rem;left:50%;transform:translateX(-50%);width:max-content;max-width:min(90%,40rem);margin:0;padding:.35rem .65rem;border-radius:.5rem;background:var(--paper);color:var(--sub);text-align:center;font-size:.85rem;pointer-events:none}
 @media(max-width:650px){.archive-intro{top:3.6rem}}
+.sides{top:22px;left:max(24px,env(safe-area-inset-left));white-space:nowrap}
+@media(max-width:1200px){.sides{top:82px;left:50%;transform:translateX(-50%)}.sides+.archive-intro{top:8.9rem}}
+@media(max-width:850px){.sides{top:74px}.sides+.archive-intro{top:8.3rem}}
+@media(max-height:510px) and (orientation:landscape){.sides{top:62px;left:max(14px,env(safe-area-inset-left));transform:none}.sides+.archive-intro{top:7.4rem}}

@@ -106,11 +106,25 @@ Edit [family.config.json](family.config.json) and run `npm run build` again.
 | `siteTitle` | The name shown in the browser tab and app header. |
 | `familyName` | The family name shown in the header. |
 | `intro` | The short line shown above the tree. |
+| `sides` | Optional. Adds a Paternal, Maternal and Both switch to the tree. See [Family sides](#family-sides). |
 | `theme.light` and `theme.dark` | The main, accent and background colours, as six-digit hex codes. |
 | `features.sampleData` | Shows the fictional sample when `true`. Set it to `false` before importing your own tree. |
 | `features.research` | Shows or hides the Research section. |
 
 Cloudflare settings, including the database ID and the Access values, go in `wrangler.jsonc`, which Git ignores. Keep the placeholders in `wrangler.example.jsonc` as they are.
+
+### Family sides
+
+```json
+"sides": {
+  "paternal": { "label": "Paternal", "surname": "Example", "title": "Example Family Archive" },
+  "maternal": { "label": "Maternal", "surname": "Sample", "title": "Sample Family Archive" }
+}
+```
+
+Each side needs a `label` and a `title`. `surname` replaces the header name and defaults to `familyName`. Leave out `sides` to hide the switch.
+
+A side shows the first person in the archive, their father or mother, and that parent's ancestors. Siblings, and partners who are not ancestors, appear only under Both. The first parent recorded for a person counts as the father and the second as the mother, as in a GEDCOM import. The switch changes only the tree views; People, Records, search, backups and exports always cover everyone. The choice is kept in the address, for example `?side=maternal`.
 
 ## Keep it free and private
 
@@ -118,7 +132,7 @@ Cloudflare settings, including the database ID and the Access values, go in `wra
 - Attachments are off by default. An optional private R2 bucket turns them on, but R2 charges beyond its free allowance, so leave it off to stay free.
 - Your family data lives in your own Cloudflare D1 database, not in this repository. Add real data through the private site only.
 - Keep GEDCOM files, photos, notes, backups and exports out of Git. Store them in the ignored `data/` folder or outside the project. `wrangler.jsonc`, `.dev.vars` and `.env` are ignored too.
-- If your repository is public, keep `family.config.json` generic, because the family name and intro are published with it.
+- If your repository is public, keep `family.config.json` generic, because the family name, side names and intro are published with it.
 - Backups and GEDCOM exports include living people and are not encrypted, so store them somewhere safe.
 
 ## Development checks

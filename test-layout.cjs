@@ -34,6 +34,9 @@ for(const mode of ['tree','graph','fan','pedigree']){
    }
    for(const l of links)assert.ok(ns.has(l.from)&&ns.has(l.to)&&!(/NaN|undefined/.test(l.d)));
  }
+ const alone=layout(mode,{s:people.s},edges,'s');
+ assert.deepEqual(alone.nodes.map(n=>n.id),['s']);assert.equal(alone.edges.length,0);
+ assert.ok(Object.values(alone.bounds).every(Number.isFinite)&&alone.bounds.width>0&&alone.bounds.height>0);
  const detached=layout(mode,{...people,unlinked:{name:'Unlinked',parents:[null,null]}},edges,'unlinked');
  assert.ok(detached.nodes.some(n=>n.id==='unlinked'));
  console.log(mode, ids.length,'focus targets passed. Default view:',nodes.length,'people and',links.length,'links.');

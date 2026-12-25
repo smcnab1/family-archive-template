@@ -4,11 +4,13 @@ function appearance(){
 }
 try{const t=localStorage.getItem('family-archive-appearance');if(['Dark','Light'].includes(t))theme=t}catch{}
 appearance();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',appearance);
+if(siteConfig.sides){side=sideFromUrl(siteConfig,location.search);showSideNames()}
 async function action(key){
  const [a,b,c]=key.split(':');
  if(a==='reload')return location.reload();
  if(!prepared)return;
  if(a==='chart')return chartAction(a,b,c);
+ if(a==='side'){setSide(b);chart();return document.querySelector('.sides [aria-pressed="true"]')?.focus({preventScroll:true})}
  if(a==='page'&&(b!=='Research'||siteConfig.features.research))return go(b);
  if(a==='home'){chosen=Object.keys(people)[0]||'';trace=null;mode='tree';return go('Tree')}
  if(a==='back')return back();
@@ -24,8 +26,8 @@ async function action(key){
   return confirmChange('Remove this added person, their notes and attachments?','Remove',()=>{const s=copy(state);delete s.people[b];for(const [k,e] of Object.entries(s.links))if(e.from===b||e.to===b)delete s.links[k];change(s,'Removed personal addition');trace=null;go('Tree')})
  }
  if(a==='tab'){current().tab=b;showPanel();$('panel').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});return}
- if(a==='focus'){chosen=b;trace=null;return go('Tree')}
- if(a==='showTrace'){trace=vTrace;chosen=trace[0];mode='graph';return go('Tree')}
+ if(a==='focus'){reveal([b]);chosen=b;trace=null;return go('Tree')}
+ if(a==='showTrace'){reveal(vTrace);trace=vTrace;chosen=trace[0];mode='graph';return go('Tree')}
  if(a==='clearTrace'){trace=null;return chart(false)}
  if(a==='view'){const r=regRecord(b);return viewImage(regSource(r),r.title)}
  if(a==='scan'||a==='photo')return viewImage(safeMedia(people[b][a]),people[b].name);

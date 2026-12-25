@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D,people={},records=[],edges=[],state,revision=0,base,dirty=false,sending=false,conflict=null,statusText='Opening',saveTimer,label='Archive edit',prepared=false;
-let chosen='',mode='tree',trace=null,page='Tree',stack=[],theme='Auto',qPeople='',toastTimer;
+let chosen='',mode='tree',trace=null,page='Tree',stack=[],theme='Auto',side='both',qPeople='',toastTimer;
 // The Worker sets this for the public demo. Every read-only check goes through here.
 const readOnly=()=>D?.readOnly===true;
 const normal=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), same=(a,b)=>JSON.stringify(a)===JSON.stringify(b), copy=x=>structuredClone(x);
