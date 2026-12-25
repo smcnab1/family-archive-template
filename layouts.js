@@ -242,7 +242,7 @@ function layout(mode, people, edges, focus) {
       if(e.type==='parent') {
         A.up.push([B,a,b]);B.down.push([A,b,a]);
       } else if(e.type==='granddaughter'||e.type==='grandchild') {
-        B.up.push([A,b,a]);A.down.push([B,a,b]);
+        B.up.push([A,b,a,true]);A.down.push([B,a,b]);
       }
     }
     // Preserve input order for siblings without implying any birth order.
@@ -252,7 +252,8 @@ function layout(mode, people, edges, focus) {
       queue.push(c);linear.add(c);
     }
     for(const c of queue) {
-      const parents=[...new Set(c.up.map(x=>x[0]))].sort((A,B)=>{
+      // Grandparent links are left out: they would pull a couple away from its own child.
+      const parents=[...new Set(c.up.filter(x=>!x[3]).map(x=>x[0]))].sort((A,B)=>{
         const at=C=>mean(c.up.filter(x=>x[0]===C).map(x=>offset.get(x[1])));
         return at(A)-at(B);
       });

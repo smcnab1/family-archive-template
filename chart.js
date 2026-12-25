@@ -163,6 +163,7 @@ function chart(reset=true){
   const by=new Map(nodes.map(n=>[n.id,n])),active=by.get(chosen)||nodes[0];
   const route=trace?.length?new Set(trace):null;
   const near=new Set([chosen]),maybe=new Map();
+  const linkLabel=e=>people[e.to].name+' is '+relation(e,e.from).toLowerCase()+' of '+people[e.from].name+'. '+linkCertainty(e)+'. '+e.assessment;
   const edgeHtml=result.edges.map(e=>{
     const {from,to}=e;
     const hot=from===chosen||to===chosen;
@@ -170,8 +171,7 @@ function chart(reset=true){
     const onpath=route?.has(from)&&route.has(to)&&Math.abs(trace.indexOf(from)-trace.indexOf(to))===1;
     const level=linkCertainty(e),unsure=level!=='Confirmed';
     if(unsure)maybe.set(to,level);
-    const label=people[to].name+' is '+relation(e,from).toLowerCase()+' of '+people[from].name+'. '+level+'. '+e.assessment;
-    return {weight:onpath?2:hot?1:0,html:'<path aria-hidden="true" vector-effect="non-scaling-stroke" class="tie'+(unsure?' maybe '+level.toLowerCase():'')+(hot?' hot':'')+(onpath?' route':route?' fade':'')+'" d="'+e.d+'"><title>'+esc(label)+'</title></path>'};
+    return {weight:onpath?2:hot?1:0,html:'<path aria-hidden="true" vector-effect="non-scaling-stroke" class="tie'+(unsure?' maybe '+level.toLowerCase():'')+(hot?' hot':'')+(onpath?' route':route?' fade':'')+'" d="'+e.d+'"><title>'+esc(linkLabel(e))+'</title></path>'};
   });
   const labels={tree:'Tree',graph:'Graph',pedigree:'Pedigree',fan:'Fan'};
   const toggles=Object.entries(labels).map(([id,label])=>'<button type="button" data-act="chart:mode:'+id+'" aria-pressed="'+(mode===id)+'">'+icon(id)+label+'</button>').join('');
@@ -224,20 +224,22 @@ function chart(reset=true){
   const marks=fan?[]:linkMarks(mode,nodes,result.edges,widthOf);
   const markHtml=marks.map(({e,x,y,w,level})=>{
     const wide=widthOf(level,11)+14,off=route&&!(route.has(e.from)&&route.has(e.to));
-    return '<g aria-hidden="true" class="mark '+level.toLowerCase()+(off?' fade':'')+'" transform="translate('+x+' '+y+')"><g>'+
-      (graph?'<g class="short"><circle r="9"/><text y="4.5" text-anchor="middle">'+{Confirmed:'✓',Probable:'≈',Tentative:'?'}[level]+'</text></g>':'')+
+    return '<g role="img" aria-label="'+esc(linkLabel(e))+'" class="mark '+level.toLowerCase()+(off?' fade':'')+'" transform="translate('+x+' '+y+')"><g>'+
+      '<g class="short"><circle r="9"/><text y="4.5" text-anchor="middle">'+{Confirmed:'✓',Probable:'≈',Tentative:'?'}[level]+'</text></g>'+
       '<g class="long"><rect x="'+(-wide/2)+'" y="-8.5" width="'+wide+'" height="17" rx="8.5"/><text y="4" text-anchor="middle">'+level+'</text></g></g></g>';
   }).join('');
   $('main').innerHTML='<section class="canvas '+mode+'" aria-label="'+labels[mode]+' view"><svg id="chart" role="group" tabindex="0" aria-label="'+labels[mode]+', '+nodes.length+' people. Arrow keys pan. Tab to a person, move between people with arrows and press Enter to open. Plus and minus zoom, zero fits."><g id="world">'+(fan?'':edgeHtml.sort((a,b)=>a.weight-b.weight).map(x=>x.html).join(''))+nodeHtml+markHtml+'</g></svg>'+controls+(siteConfig.intro?'<p class="float archive-intro">'+esc(siteConfig.intro)+'</p>':'')+'</section>'+sideSwitch;
   const svg=$('chart'),scale=$('scale'),els=[...svg.querySelectorAll('.node')];
   const labelsByPriority=graph?nodes.map((n,i)=>({n,text:els[i].querySelector('.caption'),initial:els[i].querySelector('.initial'),rank:n===active?-20:route?.has(n.id)?-10:near.has(n.id)?-6:n.branch===0?-2:n.depth})).sort((a,b)=>a.rank-b.rank):[];
   let lastZ=0;
-  function paintGraph(z){
-    if(!graph||Math.abs(z-lastZ)<.001)return;
+  function paintLabels(z){
+    if(Math.abs(z-lastZ)<.001)return;
     lastZ=z;
     const used=[],size=Math.max(.85,.95/z),h=20*size;
+    // shortcut: marks stop growing at 4x, where a child's two marks would touch. Below 24% zoom they shrink with the chart.
     $('world').setAttribute('class',z<1?'far':'near');
-    $('world').setAttribute('style','--mark:'+Math.min(2,size));
+    $('world').setAttribute('style','--mark:'+Math.min(4,size));
+    if(!graph)return;
     for(const {n,text,initial} of labelsByPriority){
       if(initial)initial.style.visibility=z<.58?'hidden':'visible';
       const w=n.textWidth*size+10*size;
@@ -290,7 +292,7 @@ function chart(reset=true){
     const n=nodes[next];familyCamera.centre(n.x,n.y,Math.max(.92,familyCamera.state.z));
   });
   familyCamera=archiveCamera(svg,$('world'),result.bounds,initial,({x,y,z})=>{
-    scale.textContent=Math.round(z*100)+'%';paintGraph(z);
+    scale.textContent=Math.round(z*100)+'%';paintLabels(z);
     lastView={mode,focus:chosen,state:{x,y,z}};
   },false,$('main').querySelectorAll('.float'),graph?48:20); // Graph captions reach past the layout bounds.
   familyCamera.selected=active;
