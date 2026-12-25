@@ -11,9 +11,10 @@ function buildStories(){
   const named=text=>{const words=normal(text);return names.filter(([,n])=>words.includes(n)).map(([n])=>n)}
   const known=codes=>codes.map(regRecord).filter(Boolean)
   const out=[]
+  const open=new Set(placeNames())
   const add=(kind,key,{title,when='',text,who,records,places=[],images=[]})=>out.push({
     id:kind+'-'+encodeURIComponent(key),kind,title,when,text:text.trim(),who:[...new Set(who)],records,
-    places:[...new Set([...places,...named(title+' '+text)])],images:[...images,...records.filter(pictured).map(recordImage)],
+    places:[...new Set([...places.filter(p=>open.has(p)),...named(title+' '+text)])],images:[...images,...records.filter(pictured).map(recordImage)],
   })
   for(const id of Object.keys(people)){
     const p=shown(id)
@@ -21,12 +22,12 @@ function buildStories(){
       images:safeMedia(p.photo)?[{url:p.photo,title:p.name,credit:'',act:'photo:'+id}]:[]})
   }
   // A picture with a sentence or two behind it is a story. A bare scan stays in Records.
-  for(const r of records)if(pictured(r)&&r.detail?.trim().length>=140)add('record',r.id,{title:r.title,when:String(r.year||''),text:r.detail,who:regPeople(r),records:[r]})
-  for(const [name,note] of Object.entries(D.placeNotes||{}))if(String(note).trim()){
+  for(const r of shownRecords())if(pictured(r)&&r.detail?.trim().length>=140)add('record',r.id,{title:r.title,when:String(r.year||''),text:r.detail,who:regPeople(r),records:[r]})
+  for(const [name,note] of Object.entries(D.placeNotes||{}))if(open.has(name)&&String(note).trim()){
     const who=Object.keys(people).filter(id=>locations(people[id]).includes(name))
     add('place',name,{title:name,text:String(note),who,records:known(String(Object.hasOwn(D.townRefs||{},name)?D.townRefs[name]:'').split(' ')),places:[name]})
   }
-  for(const [i,[name,why]] of (D.branches||[]).entries())if(why?.trim())add('branch',String(i),{title:name,text:why,who:branchPeople(i),records:known(branchCodes(i))})
+  for(const {i,name,why} of shownBranches())if(why?.trim())add('branch',String(i),{title:name,text:why,who:branchPeople(i),records:known(branchCodes(i))})
   // Pictures lead, then the fuller stories.
   const rank=s=>(s.images.length?1000:0)+Math.min(900,s.text.length)
   return out.sort((a,b)=>rank(b)-rank(a))
@@ -69,7 +70,7 @@ function storiesPage(){
   openStory='';limits.stories=24
   const all=stories(),{q,kind,place,pics}=storyFilter
   if(!all.length){
-    $('main').innerHTML='<section class="wrap"><h1>Stories</h1><div class="blank"><h2>No stories yet</h2><p>A story appears here when someone has a biography, or when a record has a picture and a few sentences about it.</p>'+(readOnly()?btn('page:People','Browse people','border'):btn('newRecord',icon('plus')+'Add a record','primary'))+'</div></section>'
+    $('main').innerHTML='<section class="wrap"><h1>Stories</h1><div class="blank"><h2>'+orHidden('No stories yet')+'</h2><p>A story appears here when someone has a biography, or when a record has a picture and a few sentences about it.</p>'+(readOnly()?btn('page:People','Browse people','border'):btn('newRecord',icon('plus')+'Add a record','primary'))+'</div></section>'
     return
   }
   const kinds=Object.entries(storyKinds).map(([k,[,n]])=>[k,n,all.filter(s=>s.kind===k).length]).filter(k=>k[2])

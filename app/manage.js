@@ -44,7 +44,7 @@ async function readImport(f){
  const s={...empty(),...data.edits};compose(s);
  planImport({s,items:['Profiles with edits · '+Object.keys(s.people).length,'Private records · '+Object.keys(s.records).length,'Record annotations · '+Object.keys(s.memo).length],conflicts:[],message:'This replaces personal edits and attachments. The current research edition stays in place. Save a backup first.'},'Restore backup')
 }
-const appearanceSettings=()=>'<h3>Appearance</h3>'+seg(['Auto','Light','Dark'],theme,'theme')+'<h3>Show living people’s details</h3>'+seg(['On','Off'],showLiving?'On':'Off','living')+'<p class="muted">Off hides their dates and biography in this browser. Exports still include them.</p>';
+const appearanceSettings=()=>'<h3>Appearance</h3>'+seg(['Auto','Light','Dark'],theme,'theme')+'<h3>Show living people’s details</h3>'+seg(['On','Off'],showLiving?'On':'Off','living')+'<p class="muted">Off hides living people’s dates, biographies and life stories. It also hides any record, place, branch, log entry or search result that is linked to them or names them. Their names stay in the tree. Text that is not linked to them and does not give their name cannot be spotted, so check it yourself.</p><p class="muted">This only changes what this browser shows. It is not access control: anyone who can open the archive can turn it back on. Editing forms, backups and GEDCOM exports still include everything.</p>';
 function managePanel(type,id){
  if(type==='settings'&&readOnly()){
   panel('Archive settings',appearanceSettings()+'<h3>Archive</h3>'+btn('ged',icon('save')+'Export GEDCOM','entry'))

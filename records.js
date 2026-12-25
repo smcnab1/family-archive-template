@@ -6,7 +6,7 @@ const regNorm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').t
 const regJoin=(...items)=>items.filter(Boolean).map(v=>esc(String(v))).join(' · ')
 const regSelect=(id,label,opts,value)=>'<select id="'+id+'" aria-label="'+label+'">'+opts.map(([k,n])=>'<option value="'+esc(k)+'"'+(k===value?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'
 const regMemo=id=>state.memo?.[id]||{}
-const regRecord=id=>derive('records',()=>new Map(records.map(r=>[r.id,r]))).get(id)
+const regRecord=id=>derive('records',()=>new Map(shownRecords().map(r=>[r.id,r]))).get(id)
 const regHasImage=r=>!!((r.pic&&D.pictures?.[r.pic])||(r.scan&&!r.pdf))
 const regSource=r=>r.pic&&D.pictures?.[r.pic]?archiveFile(D.pictures[r.pic]):safeMedia(r.scan)
 // Lists people in archive order, whichever side holds the link.
@@ -38,8 +38,8 @@ function recordRow(id){
 }
 function regResults(){
   const {group,type,grade,pics,q,order}=register, query=regNorm(q).trim(), terms=query.split(/\s+/)
-  const matchID=records.some(r=>regNorm(r.id)===query)
-  const list=records.filter(r=>{
+  const matchID=shownRecords().some(r=>regNorm(r.id)===query)
+  const list=shownRecords().filter(r=>{
     if(grade&&grade!==r.grade||type&&type!==recordType(r)||pics&&!regHasImage(r))return false
     if(group==='images'&&!regHasImage(r)||group==='documents'&&regHasImage(r)&&!regHasPDF(r)&&!D.transcriptions?.[r.id]||group==='saved'&&!regMemo(r.id).flag||group==='personal'&&!r.personal)return false
     if(group==='leads'&&!['Access limit','Conflict','Search log','Unlinked'].includes(r.grade))return false
@@ -62,7 +62,7 @@ function regTile(r){
 }
 function regRender(){
   const list=regResults()
-  $('regCount').textContent=list.length+' of '+records.length+' records'
+  $('regCount').textContent=list.length+' of '+shownRecords().length+' records'
   $('regMatches').className=register.group==='images'?'pictures':'cards'
   $('regMatches').innerHTML=list.length?list.slice(0,limits.records).map(regTile).join(''):'<li class="empty">No records match. Try another name or clear the filters.</li>'
   $('regMore').innerHTML=moreButton('records',list.length)
@@ -75,7 +75,7 @@ function recordsPage(){
   $('main').innerHTML='<section class="wrap records"><div class="actions"><h1>Records</h1>'+(readOnly()?'':btn('newRecord',icon('plus')+'Add record','primary'))+'</div>'+
     '<div class="collections" role="group" aria-label="Collection">'+regCollections().map(([k,n])=>'<button type="button" id="regGroup'+k+'" aria-pressed="'+(k===register.group)+'" data-act="rGroup:'+k+'">'+esc(n)+'</button>').join('')+'</div>'+
     '<div class="filters"><input type="search" autocomplete="off" placeholder="Name, place or reference" aria-label="Search records and notes" id="regQ" value="'+esc(register.q)+'">'+
-    regSelect('regType','Type of record',pick('Any type',records.map(recordType)),register.type)+regSelect('regGrade','Evidence assessment',pick('Any assessment',records.map(r=>r.grade)),register.grade)+regSelect('regOrder','Order',order,register.order)+
+    regSelect('regType','Type of record',pick('Any type',shownRecords().map(recordType)),register.type)+regSelect('regGrade','Evidence assessment',pick('Any assessment',shownRecords().map(r=>r.grade)),register.grade)+regSelect('regOrder','Order',order,register.order)+
     (register.group==='images'?'':'<label class="toggle"><input type="checkbox" id="regPics"'+(register.pics?' checked':'')+'>With images</label>')+'</div>'+
     '<div class="results"><small role="status" id="regCount"></small><div class="row"><span id="regClear">'+btn('rClear','Clear filters')+'</span>'+btn('rCSV',icon('save')+'CSV','border',readOnly()?'Export filtered records as CSV':'Export filtered records with private notes as CSV')+'</div></div><ul id="regMatches"></ul><div id="regMore"></div></section>'
   const update=()=>{limits.records=pageSize;regRender()}
@@ -88,7 +88,7 @@ function regCSV(){
   const list=regResults()
   if(!list.length)return tell('No matching records to export.')
   const quote=v=>'"'+String(v??'').replace(/^(?=\s*[=+@\-]|[\t\r\n])/,"'").replaceAll('"','""')+'"'
-  const rows=[['ID','Year','Title','Status','Reference','Repository','Source URL','Evidence and limits','Reviewed','Image in tree','Related IDs','Saved','Private notes'],...list.map(r=>[r.id,r.year,r.title,r.grade,r.ref,r.source,r.url,[r.check,r.detail,r.confidence,r.next].filter(Boolean).join(' '),r.review,regHasImage(r)?'Yes':'',D.related[r.id],regMemo(r.id).flag?'Yes':'',regMemo(r.id).text])]
+  const rows=[['ID','Year','Title','Status','Reference','Repository','Source URL','Evidence and limits','Reviewed','Image in tree','Related IDs','Saved','Private notes'],...list.map(r=>[r.id,r.year,r.title,r.grade,r.ref,r.source,r.url,[r.check,r.detail,r.confidence,r.next].filter(Boolean).join(' '),r.review,regHasImage(r)?'Yes':'',String(D.related[r.id]||'').split(' ').filter(openRecord).join(' '),regMemo(r.id).flag?'Yes':'',regMemo(r.id).text])]
   download('archive-records-private.csv','\ufeff'+rows.map(row=>row.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8')
 }
 function regTranscript(id){
@@ -99,7 +99,7 @@ function regTranscript(id){
 }
 function recordDetail(id){
   const r=regRecord(id)
-  if(!r)return '<p>Record unavailable.</p>'
+  if(!r)return '<p>'+(!openRecord(id)?'This record is linked to a living person or names one, and living people’s details are hidden. Change this in Archive settings.':'Record unavailable.')+'</p>'
   const memo=regMemo(id), peopleHere=regPeople(r), related=(D.related[id]||'').split(' ').filter(k=>regRecord(k))
   const image=regImage(r)
   const attachment=r.pdf&&r.scan&&safeMedia(r.scan)
@@ -120,6 +120,7 @@ function recordDetail(id){
 }
 // Previous and next follow the list the reader came from: the open person's records, or the filtered Records page.
 function viewRecord(id){
+  if(!regRecord(id))return tell('This record is unavailable.')
   const person=stack.findLast(v=>v.type==='person')
   const from=person?people[person.id].refs.map(regRecord).filter(Boolean):page==='Records'?regResults():page==='Stories'?findStory(openStory)?.records||[]:[]
   let list=from.filter(r=>regHasImage(r)&&viewable(regSource(r)))
@@ -129,8 +130,8 @@ function viewRecord(id){
 function researchBodies(){
   const rows=s=>(s||'').split(' ').filter(Boolean).map(recordRow).join('')
   if(researchSection==='Branches'){
-    return D.branches.map(([name,why,codes],i)=>regDetails(name,'<p>'+esc(why)+'</p>'+rows(codes)+regDetails('People ('+branchPeople(i).length+')',branchPeople(i).map(id=>personRow(id)).join('')))).join('')||
-      '<p>Use the tree and linked records to review family branches.</p>'
+    return shownBranches().map(({name,why,codes,i})=>regDetails(name,'<p>'+esc(why)+'</p>'+rows(codes)+regDetails('People ('+branchPeople(i).length+')',branchPeople(i).map(id=>personRow(id)).join('')))).join('')||
+      '<p>'+orHidden('Use the tree and linked records to review family branches.')+'</p>'
   }
   if(researchSection==='Timeline'){
     const events=[]
@@ -139,7 +140,7 @@ function researchBodies(){
       if(researchLine==='Family'&&p.grade!=='Family')continue
       for(const [date,label] of [[p.born,'Birth'],[p.died,'Death']])if(date)events.push([date,p.name,label,'person:'+id])
     }
-    for(const r of records){
+    for(const r of shownRecords()){
       if(!r.year||researchLine==='Family'&&!['Family','Family account'].includes(r.grade))continue
       events.push([String(r.year),r.title,regJoin(r.id,r.grade),'doc:'+r.id])
     }
@@ -152,7 +153,7 @@ function researchBodies(){
   }
   if(researchSection==='Places'){
     const places=placeNames()
-    if(!places.length)return '<p>No places are recorded yet.</p>'
+    if(!places.length)return '<p>'+orHidden('No places are recorded yet.')+'</p>'
     if(!places.includes(researchPlace))researchPlace=places[0]
     const ids=Object.keys(people).filter(id=>locations(people[id]).includes(researchPlace))
     const linked=rows(Object.hasOwn(D.townRefs,researchPlace)?D.townRefs[researchPlace]:'')
@@ -160,8 +161,8 @@ function researchBodies(){
       '<p class="note">'+esc((Object.hasOwn(D.placeNotes,researchPlace)&&D.placeNotes[researchPlace])||'Places include research leads. A profile connection does not establish a birthplace.')+'</p>'+
       (ids.length?'<h3>People</h3>'+ids.map(id=>personRow(id)).join(''):'')+(linked?'<h3>Selected evidence</h3>'+linked:'')
   }
-  return D.logbook.map(([name,body])=>regDetails(name,'<p>'+esc(body)+'</p>')).join('')||
-    '<p>No research log entries.</p>'
+  return shownLog().map(([name,body])=>regDetails(name,'<p>'+esc(body)+'</p>')).join('')||
+    '<p>'+orHidden('No research log entries.')+'</p>'
 }
 function regResearchBody(){
   if(researchSection==='Questions')return triageBody()

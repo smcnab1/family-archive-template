@@ -13,7 +13,7 @@ function buildIssues(){
     const set=priorities.findIndex(p=>normal(p)===normal(own.priority))
     out.push({kind,who,status:'Open',records:[],next:'',...rest,priority:priorities[set<0?level:set]})
   }
-  for(const r of records){
+  for(const r of shownRecords()){
     const kind=issueGrade(r.grade)||(r.next?'search':'')
     if(!kind)continue
     const status=typeof r.status==='string'&&r.status.trim()||(regMemo(r.id).flag?'In review':r.grade==='Access limit'?'Blocked':r.next?'Next step ready':'Open')
@@ -21,12 +21,13 @@ function buildIssues(){
   }
   edges.forEach((e,i)=>{
     const certainty=linkCertainty(e)
-    if(certainty!=='Confirmed')add({kind:'link',title:people[e.to].name+' as '+relation(e,e.from).toLowerCase()+' of '+people[e.from].name,text:e.assessment||'',who:[e.from,e.to],records:e.refs||[],certainty,edit:'linkEdit:'+e.from+':'+i})
+    if(certainty!=='Confirmed')add({kind:'link',title:people[e.to].name+' as '+relation(e,e.from).toLowerCase()+' of '+people[e.from].name,text:assessment(e)||'',who:[e.from,e.to],records:(e.refs||[]).filter(openRecord),certainty,edit:'linkEdit:'+e.from+':'+i})
   })
-  for(const e of D.heldAssociations||[])if(people[e.from]&&people[e.to])add({kind:'link',status:'Not in tree',title:people[e.from].name+' and '+people[e.to].name,text:e.assessment||'',who:[e.from,e.to],records:e.refs||[],certainty:'Tentative'})
+  for(const e of D.heldAssociations||[])if(people[e.from]&&people[e.to])add({kind:'link',status:'Not in tree',title:people[e.from].name+' and '+people[e.to].name,text:assessment(e)||'',who:[e.from,e.to],records:(e.refs||[]).filter(openRecord),certainty:'Tentative'})
   for(const id of Object.keys(people)){
-    const certainty=personCertainty(people[id]),gaps=missingDetails(id)
-    if(issueGrade(people[id].grade)==='conflict')add({kind:'conflict',title:'Identity of '+people[id].name,text:shown(id).story||'The records conflict.',who:[id],records:people[id].refs,certainty})
+    // Hidden is not missing, so hidden details are never listed as gaps.
+    const certainty=personCertainty(people[id]),gaps=missingDetails(id,people[id]).filter(k=>!isHidden(id)||!['dates','story','refs'].includes(k))
+    if(issueGrade(people[id].grade)==='conflict')add({kind:'conflict',title:'Identity of '+people[id].name,text:shown(id).story||'The records conflict.',who:[id],records:shown(id).refs,certainty})
     if(gaps.length)add({kind:'detail',title:people[id].name,text:'Missing '+gaps.map(k=>detailNames[k]).join(', ')+'.',who:[id],certainty})
   }
   return out.sort((a,b)=>priorities.indexOf(a.priority)-priorities.indexOf(b.priority))

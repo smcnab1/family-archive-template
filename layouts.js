@@ -1,6 +1,7 @@
 // All coordinates are world-space centres. Edges point from child to parent.
 // Keep names, evidence and other personal information out of the layout cache.
-function layout(mode, people, edges, focus) {
+// Column gap is the space between generations in pedigree view.
+function layout(mode, people, edges, focus, columnGap=78) {
   const ids = Object.keys(people), first = ids[0];
   if (!ids.length) return { nodes:[], edges:[], bounds:{x:0,y:0,width:1,height:1} };
   if (!ids.includes(focus)) focus = first;
@@ -66,22 +67,64 @@ function layout(mode, people, edges, focus) {
     nodes=order;
     visible=links.filter(({a,b,e})=>known.has(a)&&known.has(b)&&e.type==='parent');
     const weight=new Map();
-    for (const n of order.slice().reverse()) {
-      const p=branch.get(n);
-      weight.set(n,Math.max(1,p.reduce((sum,m)=>sum+weight.get(m),0)));
-    }
+    const weigh=last=>{
+      for (const n of order.slice().reverse()) {
+        const p=n.depth<last?branch.get(n):[];
+        weight.set(n,Math.max(1,p.reduce((sum,m)=>sum+weight.get(m),0)));
+      }
+    };
+    weigh(Infinity);
     if (mode==='pedigree') {
-      const start=new Map([[root,0]]);
-      for (const n of order) {
-        n.x=n.depth*274;
+      // A small pedigree is centred on its ancestors. In a large one that would push the parents thousands of
+      // pixels apart, so only the first generations are, and each later column packs as close as it can.
+      const near=weight.get(root)<=8?Infinity:2;
+      weigh(near);
+      const start=new Map([[root,0]]), first=order.filter(n=>n.depth<=near);
+      for (const n of first) {
         let take=start.get(n);
         for (const p of branch.get(n)) {start.set(p,take);take+=weight.get(p);}
       }
-      for (const n of order.slice().reverse()) {
-        const p=branch.get(n);
+      for (const n of first.reverse()) {
+        const p=n.depth<near?branch.get(n):[];
         n.y=p.length ? mean(p.map(m=>m.y)) : start.get(n)*100;
       }
-      path=(a,b)=>line([[a.x+98,a.y],[(a.x+b.x)/2,a.y],[(a.x+b.x)/2,b.y],[b.x-98,b.y]]);
+      const column=depth=>order.filter(n=>n.depth===depth), lane=new Map();
+      let left=0;
+      for (let depth=0,row=column(0);row.length;row=column(++depth)) {
+        const homes=row.filter(n=>branch.get(n).length);
+        if (depth>=near) {
+          const runs=[];let used=0;
+          for (const n of homes) {
+            const p=branch.get(n);
+            runs.push({at:n.y-(used+p.length/2)*100,size:1,homes:[[n,used]]});used+=p.length;
+            while (runs.length>1 && runs.at(-1).at<runs.at(-2).at) {
+              const b=runs.pop(),a=runs.at(-1);
+              a.at=(a.at*a.size+b.at*b.size)/(a.size+b.size);a.size+=b.size;a.homes.push(...b.homes);
+            }
+          }
+          for (const run of runs) for (const [n,slot] of run.homes) branch.get(n).forEach((p,i)=>{p.y=run.at+(slot+i+.5)*100});
+        }
+        // Families whose lines pass each other each get their own lane, so no line suggests a wrong parent.
+        let lanes=1;
+        for (const n of homes) lane.set(n,0);
+        // Lines that rise are read from the top down. Lines that fall are the same thing upside down.
+        for (const [flip,list] of [[1,homes],[-1,homes.slice().reverse()]]) {
+          let last=null;
+          for (const n of list) {
+            const y=n.y*flip, ys=branch.get(n).map(p=>p.y*flip);
+            if (mean(ys)>y-.01) {last=null;continue;}
+            if (last && last.y*flip>=Math.min(...ys)-22) lane.set(n,lane.get(last)+1);
+            lanes=Math.max(lanes,lane.get(n)+1);last=n;
+          }
+        }
+        const gap=Math.max(columnGap,(lanes+1)*8);
+        for (const n of row) {n.x=left;if(lane.has(n))lane.set(n,left+98+gap*(lane.get(n)+1)/(lanes+1));}
+        left+=196+gap;
+      }
+      path=(a,b)=>{
+        const x=branch.get(a).includes(b)?lane.get(a):(a.x+b.x)/2;
+        return line([[a.x+98,a.y],[x,a.y],[x,b.y],[b.x-98,b.y]]);
+      };
     } else {
       const polar=(r,t)=>point(r*Math.cos(t),r*Math.sin(t));
       const start=-Math.PI*4/3, end=Math.PI/3;
