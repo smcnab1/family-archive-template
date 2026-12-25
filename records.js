@@ -7,8 +7,9 @@ const regJoin=(...items)=>items.filter(Boolean).map(v=>esc(String(v))).join(' ·
 const regSelect=(id,label,opts,value)=>'<select id="'+id+'" aria-label="'+label+'">'+opts.map(([k,n])=>'<option value="'+esc(k)+'"'+(k===value?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'
 const regMemo=id=>state.memo?.[id]||{}
 const regRecord=id=>records.find(r=>r.id===id)
-const regHasImage=r=>!!(r.scan&&!r.pdf)
-const regSource=r=>safeMedia(r.scan)
+const regHasImage=r=>!!((r.pic&&D.pictures?.[r.pic])||(r.scan&&!r.pdf))
+const archiveFile=path=>{if(!path||typeof path!=='string'||path.includes('..')||!/^([\w-]+\/)*[\w ()\-.,’]+$/.test(path))return '';return '/data/'+path.split('/').map(encodeURIComponent).join('/')}
+const regSource=r=>r.pic&&D.pictures?.[r.pic]?archiveFile(D.pictures[r.pic]):safeMedia(r.scan)
 const regPeople=r=>Object.keys(people).filter(id=>people[id].refs?.includes(r.id)||r.persons?.includes(id))
 const regDetails=(title,html)=>html?'<details><summary>'+esc(title)+'</summary>'+html+'</details>':''
 function regImage(r){
@@ -75,7 +76,7 @@ function recordDetail(id){
     (attachment?'<a download="archive-record-'+esc(id)+'.pdf" href="'+esc(attachment)+'">'+icon('save')+'Download PDF</a>':'')+
     '<p class="copy" style="margin-top:1rem">'+esc(r.detail||'')+'</p>'+regTranscript(id)+(r.next?regDetails('Next check','<p>'+esc(r.next)+'</p>'):'')+
     '<div class="note"><strong>'+esc(r.source||'Private addition')+'</strong>'+(r.review?'<small>Reviewed '+esc(r.review)+'</small>':'')+
-    (r.url?external(r.url,'Open source'):'')+'</div>'+
+    (r.url?external(r.url,'Open source'):'')+(D.manifest||[]).filter(m=>m&&m.id===id&&typeof m.file==='string'&&archiveFile(m.file)).map(m=>'<a href="'+esc(archiveFile(m.file))+'" target="_blank" rel="noopener noreferrer">'+icon('save')+esc(String(m.original||m.file).split('/').pop())+'</a>').join('')+'</div>'+
     '<label class="row" style="min-height:44px"><input id="flag" type="checkbox" '+(memo.flag?'checked':'')+'>Save for review</label><label>Private notes<textarea id="memo" placeholder="Reading, correction or question">'+esc(memo.text||'')+'</textarea></label>'+
     regDetails('People linked to this record ('+peopleHere.length+')',peopleHere.map(id=>personRow(id)).join(''))+
     regDetails('Related records ('+related.length+')',related.map(recordRow).join(''))+

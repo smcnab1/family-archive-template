@@ -25,7 +25,7 @@ test('The assembled Worker verifies Access and guards page, assets and storage',
   const env = {
     ...fixture().env, ACCESS_TEAM_DOMAIN: issuer, ACCESS_AUD: audience,
     ACCESS_ALLOWED_EMAILS: ' another@example.test, RELATIVE@EXAMPLE.TEST ',
-    ASSETS: { fetch: async req => new Response(readFileSync('dist/client' + new URL(req.url).pathname)) },
+        ASSETS: { fetch: async req => new Response(readFileSync('dist/client' + new URL(req.url).pathname)) },
   }
   const run = (path, token, options = {}, bindings = env) => {
     const headers = new Headers(options.headers)
@@ -53,9 +53,9 @@ test('The assembled Worker verifies Access and guards page, assets and storage',
       .replaceAll('"','&quot;').replaceAll("'",'&#x27;')
     assert.ok(html.includes('<title>' + title + '</title>'))
     new Function(code)
-    const { namespace, attachments, ...archive } = await (await run('/api/archive', token)).json()
-    if (config.features.sampleData) assert.deepEqual(archive, JSON.parse(readFileSync('sample-data/archive.json')))
-    else assert.deepEqual([archive.people, archive.relationships, archive.library], [{}, [], []])
+    const { namespace, attachments, readOnly, ...archive } = await (await run('/api/archive', token)).json()
+    assert.equal(readOnly, false)
+    assert.deepEqual(archive, JSON.parse(readFileSync('sample-data/archive.json')))
     assert.equal(attachments, true)
     assert.equal((await run('/data/archive.json', token)).status, 404)
     for (const path of ['/icon.svg', '/manifest.webmanifest']) {
@@ -65,9 +65,11 @@ test('The assembled Worker verifies Access and guards page, assets and storage',
     }
     const headers = { 'x-archive-namespace': namespace, origin:url, 'Content-Type':'application/json' }
     const put = { method:'PUT', headers, body:JSON.stringify({rev:0,data:{people:{}}}) }
-    assert.equal((await run('/api/state', await sign({ subject:'other-user' }), put)).status, 403)
+    assert.equal((await run('/api/state', await sign({ subject:'other-user' }), { ...put, headers: { ...headers, 'x-archive-namespace': 'wrong' } })).status, 403)
+    assert.equal((await run('/api/state', token, { ...put, headers: { ...headers, 'x-archive-namespace': 'wrong' } })).status, 403)
     assert.equal((await run('/api/state', token, put)).status, 200)
     assert.deepEqual(await (await run('/api/state', token, { headers })).json(), {rev:1,data:{people:{}}})
+    assert.equal((await run('/api/state', await sign({ subject:'other-user' }), { headers })).status, 403)
   } finally {
     globalThis.fetch = originalFetch
   }
