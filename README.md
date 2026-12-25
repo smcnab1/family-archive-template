@@ -14,7 +14,7 @@ Family Archive Template is a private family tree and research archive that you h
 | People | Search and open each person's profile, dates, places and story, and edit them. |
 | Records | Keep research records and evidence, filter them, and export them as CSV. |
 | Research | Read research notes and sources. You can hide this section in the config. |
-| Archive settings | Download a private backup, see version history, export GEDCOM, and import a GEDCOM or backup. |
+| Archive settings | Show or hide living people's dates and biographies in this browser, download a private backup, see version history, export GEDCOM, and import a GEDCOM or backup. |
 
 ## Quick start
 

@@ -24,12 +24,12 @@ function tell(msg){
 const ids=()=>Object.keys(people).sort((a,b)=>people[a].name.localeCompare(people[b].name,'en-GB'));
 function avatar(p,cls=''){return '<span class="badge '+cls+'">'+(safeMedia(p.photo)?'<img src="'+esc(p.photo)+'" alt="">':esc(initials(p)))+'</span>'}
 function personRow(id,sub){
- const p=people[id];return p?btn('person:'+id,avatar(p)+'<span class="flex">'+esc(p.name)+'<small>'+esc(typeof sub==='string'?sub:[dates(p),p.place||p.location].filter(Boolean).join(' · '))+'</small></span>'+icon('next'),'entry'):''
+ const p=people[id]&&shown(id);return p?btn('person:'+id,avatar(p)+'<span class="flex">'+esc(p.name)+'<small>'+esc(typeof sub==='string'?sub:[dates(p),p.place||p.location].filter(Boolean).join(' · '))+'</small></span>'+icon('next'),'entry'):''
 }
 const searchTerms=q=>normal(q).trim().split(/\s+/);
 function peopleList(q){
  const words=searchTerms(q);return ids().filter(k=>{
- const p=people[k],s=normal([p.name,p.place,p.location,p.dates,p.born,p.died,p.grade,p.notes,p.story,...p.refs].join(' '));return words.every(w=>s.includes(w))
+ const p=shown(k),s=normal([p.name,p.place,p.location,recordedDates(p),p.born,p.died,p.grade,p.notes,p.story,...p.refs].join(' '));return words.every(w=>s.includes(w))
  }).sort((a,b)=>Number(normal(people[b].name).includes(normal(q)))-Number(normal(people[a].name).includes(normal(q))))
 }
 function searchHits(){
@@ -97,15 +97,15 @@ function family(id){
  }).join('')+(shared.length?'<h3>Shared parent in this tree</h3><p class="muted">Inferred from the links shown above.</p>'+shared.map(k=>personRow(k)).join(''):'')
 }
 function profile(id,tab){
- const p=people[id],ps=D.people[id],refs=p.refs.map(k=>records.find(r=>r.id===k)).filter(Boolean);
+ const p=shown(id),ps=D.people[id],hidden=isHidden(id),refs=p.refs.map(k=>records.find(r=>r.id===k)).filter(Boolean);
  const grade={Lead:'A research lead. The proposed identity or connection still needs checking. See Family for reported associations and Evidence for the source limits.',Family:'Based on the family account. Check individual relationships for supporting documents.',Probable:'Several clues agree. A direct link is still missing.',Candidate:'A possible match. The identity remains unconfirmed.',Disputed:'The records conflict. Read the alternatives before relying on this identity.',Personal:'An addition to the archive. Check its source before drawing conclusions.','Parents named':'The entry names parents. Identity across different records still needs checking.'}[p.grade]||'Read the evidence and limits below. This assessment applies to the person, not every relationship.';
  let info='';
  if(tab==='Overview'){
-  info='<p class="copy">'+esc(p.story||'No biography recorded.')+'</p><div class="note"><strong>'+esc(p.grade)+'</strong><br>'+esc(grade)+'</div>';
+  info='<p class="copy">'+esc(p.story||(hidden?'Living people’s details are hidden. Change this in Archive settings.':'No biography recorded.'))+'</p><div class="note"><strong>'+esc(p.grade)+'</strong><br>'+esc(grade)+'</div>';
   if(p.born||p.died||p.place)info+=[['Born',p.born],['Died',p.died],['Place',p.place]].filter(x=>x[1]).map(([a,b])=>'<div class="row spread"><strong>'+a+'</strong>'+esc(b)+'</div>').join('');
   if(p.source||urlOK(p.url))info+='<h3>Source note</h3><p class="copy">'+esc(p.source||'')+'</p>'+external(p.url,'Open source');
   if(p.scan)info+=btn('scan:'+id,icon('records')+'Attached document','border full');
-  if(ps&&state.people[id]&&Object.keys(state.people[id]).some(k=>k in ps))info+='<details><summary>Original research profile</summary>'+[ps.name,ps.dates,ps.location,ps.story,ps.source].map(x=>'<p>'+esc(x)+'</p>').join('')+'</details>';
+  if(ps&&!hidden&&state.people[id]&&Object.keys(state.people[id]).some(k=>k in ps))info+='<details><summary>Original research profile</summary>'+[ps.name,recordedDates(ps),ps.location,ps.story,ps.source].map(x=>'<p>'+esc(x)+'</p>').join('')+'</details>';
   if(!readOnly())info+='<h3>Private notes</h3><textarea id="notes" aria-label="Private notes" placeholder="Add a memory or a question…">'+esc(p.notes)+'</textarea><small id="noteStatus">Changes save automatically.</small>'
  }else if(tab==='Family')info=family(id)+heldNotes(id);
  else if(tab==='Evidence')info=(refs.some(r=>r.expansion)?'<p class="muted">Includes comparisons and background reading. A linked source may concern another person with a similar name.</p>':'')+(readOnly()?'':btn('newRecord:'+id,icon('plus')+'Add record','border full'))+refs.map(r=>recordRow(r.id)).join('');
@@ -116,7 +116,7 @@ function profile(id,tab){
  return '<div class="row spread">'+(p.photo?btn('photo:'+id,avatar(p,'big'),'','View photograph'):avatar(p,'big'))+(readOnly()?'':btn('edit:'+id,icon('edit')+'Edit','border'))+'</div><h2>'+esc(p.name)+'</h2><p class="muted">'+esc([dates(p),p.location||p.place].filter(Boolean).join(' · '))+'</p><div class="row">'+btn('focus:'+id,icon('target')+'Focus','primary flex')+btn('trace:'+id,icon('trace')+'Trace','border flex')+'</div>'+seg(['Overview','Family','Timeline','Evidence'],tab,'tab')+info
 }
 function personOptions(chosen='',omit=''){
- return ids().filter(k=>k!==omit).map(k=>'<option value="'+k+'" '+(chosen===k?'selected':'')+'>'+esc(people[k].name+' · '+dates(people[k])+' ['+k+']')+'</option>').join('')
+ return ids().filter(k=>k!==omit).map(k=>'<option value="'+k+'" '+(chosen===k?'selected':'')+'>'+esc(people[k].name+' · '+dates(shown(k))+' ['+k+']')+'</option>').join('')
 }
 function traceForm(id){
  panel('Trace a connection','<div class="stack"><label>From<select id="start">'+personOptions(id)+'</select></label><label>To<select id="end">'+personOptions(ids().find(key=>key!==id))+'</select></label><label class="row"><input type="checkbox" id="proposed" checked> Include proposed links</label><div id="steps"></div></div>');

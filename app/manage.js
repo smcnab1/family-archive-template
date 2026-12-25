@@ -44,11 +44,12 @@ async function readImport(f){
  const s={...empty(),...data.edits};compose(s);
  planImport({s,items:['Profiles with edits · '+Object.keys(s.people).length,'Private records · '+Object.keys(s.records).length,'Record annotations · '+Object.keys(s.memo).length],conflicts:[],message:'This replaces personal edits and attachments. The current research edition stays in place. Save a backup first.'},'Restore backup')
 }
+const appearanceSettings=()=>'<h3>Appearance</h3>'+seg(['Auto','Light','Dark'],theme,'theme')+'<h3>Show living people’s details</h3>'+seg(['On','Off'],showLiving?'On':'Off','living')+'<p class="muted">Off hides their dates and biography in this browser. Exports still include them.</p>';
 function managePanel(type,id){
  if(type==='settings'&&readOnly()){
-  panel('Archive settings','<h3>Appearance</h3>'+seg(['Auto','Light','Dark'],theme,'theme')+'<h3>Archive</h3>'+btn('ged',icon('save')+'Export GEDCOM','entry'))
+  panel('Archive settings',appearanceSettings()+'<h3>Archive</h3>'+btn('ged',icon('save')+'Export GEDCOM','entry'))
  }else if(type==='settings'){
-  panel('Archive settings','<h2>'+esc(statusText)+'</h2><p class="muted">Revision '+revision+'. Changes sync while connected.</p>'+(conflict?btn('resolve','Resolve conflicting edits','primary full'):btn('retry','Sync now','border full'))+'<h3>Appearance</h3>'+seg(['Auto','Light','Dark'],theme,'theme')+'<h3>Archive</h3>'+btn('backup',icon('save')+'Download private backup','entry')+btn('history',icon('clock')+'Version history','entry')+btn('ged',icon('save')+'Export GEDCOM','entry')+'<h3>Import or restore</h3><label>GEDCOM or Family Archive JSON backup<input id="filein" type="file" accept=".ged,.gedcom,.json"></label><p class="muted">Downloads can include living people and are unencrypted.</p>');
+  panel('Archive settings','<h2>'+esc(statusText)+'</h2><p class="muted">Revision '+revision+'. Changes sync while connected.</p>'+(conflict?btn('resolve','Resolve conflicting edits','primary full'):btn('retry','Sync now','border full'))+appearanceSettings()+'<h3>Archive</h3>'+btn('backup',icon('save')+'Download private backup','entry')+btn('history',icon('clock')+'Version history','entry')+btn('ged',icon('save')+'Export GEDCOM','entry')+'<h3>Import or restore</h3><label>GEDCOM or Family Archive JSON backup<input id="filein" type="file" accept=".ged,.gedcom,.json"></label><p class="muted">Downloads can include living people and are unencrypted.</p>');
   $('filein').onchange=e=>readImport(e.target.files[0]).catch(err=>tell(err.message))
  }else if(type==='import'){
   const p=importPlan;

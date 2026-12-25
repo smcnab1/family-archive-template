@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D,people={},records=[],edges=[],state,revision=0,base,dirty=false,sending=false,conflict=null,statusText='Opening',saveTimer,label='Archive edit',prepared=false;
-let chosen='',mode='tree',trace=null,page='Tree',stack=[],theme='Auto',side='both',qPeople='',toastTimer;
+let chosen='',mode='tree',trace=null,page='Tree',stack=[],theme='Auto',side='both',showLiving=true,qPeople='',toastTimer;
 // The Worker sets this for the public demo. Every read-only check goes through here.
 const readOnly=()=>D?.readOnly===true;
 const normal=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), same=(a,b)=>JSON.stringify(a)===JSON.stringify(b), copy=x=>structuredClone(x);
@@ -12,7 +12,16 @@ const empty=()=>({people:{},links:{},memo:{},records:{},imports:{}});
 const urlOK=s=>typeof s==='string'&&/^https?:\/\//i.test(s);
 const external=(url,title)=>urlOK(url)?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+'</a>':'';
 const initials=p=>p.name.trim().split(/\s+/).filter((v,i,a)=>!i||i===a.length-1).map(v=>v[0]).join('').toUpperCase();
-const dates=p=>p.dates||[p.born,p.died&&'d. '+p.died].filter(Boolean).join(' · ')||'Dates unknown';
+// "Private" in dates marks a living person. It is a placeholder, so it is never displayed.
+const isPrivate=v=>normal(v).trim()==='private';
+const recordedDates=p=>isPrivate(p.dates)?'':p.dates||'';
+// Recorded dates come first: they can hold detail that born and died lack, such as "c. 1832".
+const dates=p=>recordedDates(p)||[p.born,p.died&&'d. '+p.died].filter(Boolean).join(' · ')||'Dates unknown';
+// The base profile is checked too, so an edit to dates cannot unmark someone.
+const isLiving=id=>!people[id].died&&(isPrivate(D.people[id]?.dates)||isPrivate(people[id].dates));
+const isHidden=id=>!showLiving&&isLiving(id);
+// Use this to display a person. Editors, saves and exports read people directly.
+const shown=id=>isHidden(id)?{...people[id],born:'',dates:'',story:''}:people[id];
 function linkKey(e){return [e.type,e.from,e.to].join('~')}
 function compose(s){
  const pp=copy(D.people),rr=[...D.library];

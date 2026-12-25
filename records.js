@@ -90,7 +90,8 @@ function researchBodies(){
   }
   if(researchSection==='Timeline'){
     const events=[]
-    for(const [id,p] of Object.entries(people)){
+    for(const id of Object.keys(people)){
+      const p=shown(id)
       if(researchLine==='Family'&&p.grade!=='Family')continue
       for(const [date,label] of [[p.born,'Birth'],[p.died,'Death']])if(date)events.push([date,p.name,label,'person:'+id])
     }
