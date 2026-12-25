@@ -4,7 +4,7 @@ function appearance(){
 }
 try{const t=localStorage.getItem('family-archive-appearance');if(['Dark','Light'].includes(t))theme=t}catch{}
 appearance();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',appearance);
-if(siteConfig.sides){side=sideFromUrl(siteConfig,location.search);showSideNames()}
+if(siteConfig.sides){side=sideFromUrl(siteConfig,location.search);showSide()}
 async function action(key){
  const [a,b,c]=key.split(':');
  if(a==='reload')return location.reload();

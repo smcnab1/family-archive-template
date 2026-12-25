@@ -14,7 +14,14 @@ function sideFromUrl(config, search) {
   const side = new URLSearchParams(search).get('side')
   return Object.hasOwn(config.sides ?? {}, side) ? side : 'both'
 }
-function showSideNames() {
+function sideUrl(href, side) {
+  const url = new URL(href)
+  if (side !== 'both') url.searchParams.set('side', side)
+  else if (url.searchParams.has('side')) url.searchParams.delete('side')
+  return url.href
+}
+function showSide() {
+  history.replaceState(null, '', sideUrl(location.href, side))
   const { title, familyName } = sideNames(siteConfig, side)
   document.title = title
   $('familyName').textContent = familyName
@@ -25,11 +32,7 @@ function setSide(next) {
   const shown = sidePeople(people, side)
   if (!shown[chosen]) chosen = Object.keys(people)[0] || ''
   if (trace?.some(id => !shown[id])) trace = null
-  const url = new URL(location.href)
-  if (side === 'both') url.searchParams.delete('side')
-  else url.searchParams.set('side', side)
-  history.replaceState(null, '', url)
-  showSideNames()
+  showSide()
 }
 // Someone outside the current side can still be opened from People, Search or Trace.
 function reveal(ids) {

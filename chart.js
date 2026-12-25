@@ -1,13 +1,23 @@
 // One camera for all tree modes and the document reader.
 let familyCamera=null, readerCamera=null, lastView=null;
 function chartStop(){familyCamera?.stop();familyCamera=null}
-function archiveCamera(svg, world, bounds, initial, draw, photo=false){
-  let width=0,height=0,fit=1,frame=0,track=false,drag=false,origin,blocked=false,ended=false;
+// The band of the chart left clear by the overlays along its top and bottom edges.
+function clearBand(rects,height){
+  let top=0,bottom=height;
+  for(const r of rects){
+    if(!(r.bottom>r.top)||r.bottom<=0||r.top>=height)continue;
+    if(r.top+r.bottom<height)top=Math.max(top,r.bottom);
+    else bottom=Math.min(bottom,r.top);
+  }
+  return {top,bottom};
+}
+function archiveCamera(svg, world, bounds, initial, draw, photo=false, overlays=[], gap=20){
+  let width=0,height=0,middle=0,room=0,fit=1,frame=0,track=false,drag=false,origin,blocked=false,ended=false;
   const points=new Map(), state={x:0,y:0,z:1};
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const clamp=z=>Math.min(Math.max(6,fit*3),Math.max(fit*.74,z));
   function paint(){
-    world.setAttribute('transform','translate('+(width/2-state.x*state.z)+' '+(height/2-state.y*state.z)+') scale('+state.z+')');
+    world.setAttribute('transform','translate('+(width/2-state.x*state.z)+' '+(middle-state.y*state.z)+') scale('+state.z+')');
     draw({...state,width,height,fit});
   }
   function stopFrame(){cancelAnimationFrame(frame);frame=0}
@@ -25,7 +35,7 @@ function archiveCamera(svg, world, bounds, initial, draw, photo=false){
     frame=requestAnimationFrame(tick);
   }
   function frameBox(b,max=Infinity){
-    const w=Math.max(40,width-(photo?22:36)),h=Math.max(50,height-(height<415?122:162));
+    const w=Math.max(40,width-(photo?22:36)),h=Math.max(50,room);
     return {x:b.x+b.width/2,y:b.y+b.height/2,z:Math.min(max,w/b.width,h/b.height)};
   }
   function size(){
@@ -33,6 +43,12 @@ function archiveCamera(svg, world, bounds, initial, draw, photo=false){
     const first=!width;
     width=svg.clientWidth;height=svg.clientHeight;
     if(!width||!height)return;
+    if(photo){middle=height/2;room=height-(height<415?122:162)}
+    else{
+      const y=svg.getBoundingClientRect().top;
+      const {top,bottom}=clearBand([...overlays].map(el=>{const r=el.getBoundingClientRect();return {top:r.top-y,bottom:r.bottom-y}}),height);
+      middle=(top+bottom)/2;room=bottom-top-gap;
+    }
     const all=frameBox(bounds,photo?Infinity:1.22);
     fit=all.z;
     if(first){
@@ -45,13 +61,13 @@ function archiveCamera(svg, world, bounds, initial, draw, photo=false){
   function centre(x,y,z,animate=true){
     track=false;set({x,y,z},animate);
   }
-  function zoom(ratio,x=width/2,y=height/2,animate=false){
+  function zoom(ratio,x=width/2,y=middle,animate=false){
     const z=clamp(state.z*ratio),d=1/state.z-1/z;
-    centre(state.x+(x-width/2)*d,state.y+(y-height/2)*d,z,animate);
+    centre(state.x+(x-width/2)*d,state.y+(y-middle)*d,z,animate);
   }
   function action(k) {
     if(k==='fit'){track=true;set(frameBox(bounds,photo?Infinity:1.22),true)}
-    if(k==='plus'||k==='minus')zoom(k==='plus'?1.42:1/1.42,width/2,height/2,true);
+    if(k==='plus'||k==='minus')zoom(k==='plus'?1.42:1/1.42,width/2,middle,true);
     if(k==='actual')centre(state.x,state.y,1);
   }
   const pos=e=>{const box=svg.getBoundingClientRect();return [e.clientX-box.left,e.clientY-box.top]};
@@ -139,8 +155,8 @@ function chart(reset=true){
   const controls='<div class="float switcher" role="group" aria-label="Tree view">'+toggles+'</div>'+
     '<div class="float legend">'+btn('legend',icon('info')+'<span class="sample" aria-hidden="true"></span><span class="extra">Proposed links</span>','','Relationship key')+'</div>'+
     '<div class="float trace">'+(route?btn('clearTrace',icon('close')+'<span class="extra">Clear path</span>','','Clear highlighted path'):btn('trace',icon('trace')+'<span class="extra">Trace connection</span>','','Trace a connection'))+'</div>'+
-    '<div class="float zoom" role="group" aria-label="View controls">'+tool('target','Centre on selection')+'<span class="divider"></span>'+tool('minus','Zoom out')+'<output aria-live="off" id="scale"></output>'+tool('plus','Zoom in')+tool('fit','Fit all visible people')+'</div>'+
-    (sides?'<div class="float sides" role="group" aria-label="Family side">'+Object.entries(sides).map(([id,label])=>'<button type="button" data-act="side:'+id+'" aria-pressed="'+(side===id)+'">'+esc(label)+'</button>').join('')+'</div>':'');
+    '<div class="float zoom" role="group" aria-label="View controls">'+tool('target','Centre on selection')+'<span class="divider"></span>'+tool('minus','Zoom out')+'<output aria-live="off" id="scale"></output>'+tool('plus','Zoom in')+tool('fit','Fit all visible people')+'</div>';
+  const sideSwitch=sides?'<div class="float sides" role="group" aria-label="Family side">'+Object.entries(sides).map(([id,label])=>'<button type="button" data-act="side:'+id+'" aria-pressed="'+(side===id)+'">'+esc(label)+'</button>').join('')+'</div>':'';
   const measure=document.createElement('canvas').getContext('2d');
   function widthOf(s,size=15){measure.font='600 '+size+'px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';return measure.measureText(s).width}
   function shorten(text,w,size){
@@ -180,7 +196,7 @@ function chart(reset=true){
       lines.map((l,j)=>'<text x="-32" y="'+(j*17-(lines.length-1)*9+(date?-5:5))+'">'+esc(l)+'</text>').join('')+
       (date?'<text x="-32" class="small" y="'+(lines.length===1?16:24)+'">'+esc(shorten(date,117,13))+'</text>':'')+'</g>';
   }).join('');
-  $('main').innerHTML='<section class="canvas '+mode+'" aria-label="'+labels[mode]+' view"><svg id="chart" role="group" tabindex="0" aria-label="'+labels[mode]+', '+nodes.length+' people. Arrow keys pan. Tab to a person, move between people with arrows and press Enter to open. Plus and minus zoom, zero fits."><g id="world">'+(fan?'':edgeHtml.sort((a,b)=>a.weight-b.weight).map(x=>x.html).join(''))+nodeHtml+'</g></svg>'+controls+(siteConfig.intro?'<p class="float archive-intro">'+esc(siteConfig.intro)+'</p>':'')+'</section>';
+  $('main').innerHTML='<section class="canvas '+mode+'" aria-label="'+labels[mode]+' view"><svg id="chart" role="group" tabindex="0" aria-label="'+labels[mode]+', '+nodes.length+' people. Arrow keys pan. Tab to a person, move between people with arrows and press Enter to open. Plus and minus zoom, zero fits."><g id="world">'+(fan?'':edgeHtml.sort((a,b)=>a.weight-b.weight).map(x=>x.html).join(''))+nodeHtml+'</g></svg>'+controls+(siteConfig.intro?'<p class="float archive-intro">'+esc(siteConfig.intro)+'</p>':'')+'</section>'+sideSwitch;
   const svg=$('chart'),scale=$('scale'),els=[...svg.querySelectorAll('.node')];
   const labelsByPriority=graph?nodes.map((n,i)=>({n,text:els[i].querySelector('.caption'),initial:els[i].querySelector('.initial'),rank:n===active?-20:route?.has(n.id)?-10:near.has(n.id)?-6:n.branch===0?-2:n.depth})).sort((a,b)=>a.rank-b.rank):[];
   let lastZ=0;
@@ -241,7 +257,7 @@ function chart(reset=true){
   familyCamera=archiveCamera(svg,$('world'),result.bounds,initial,({x,y,z})=>{
     scale.textContent=Math.round(z*100)+'%';paintGraph(z);
     lastView={mode,focus:chosen,state:{x,y,z}};
-  });
+  },false,$('main').querySelectorAll('.float'),graph?48:20); // Graph captions reach past the layout bounds.
   familyCamera.selected=active;
 }
 function viewImage(url,title){

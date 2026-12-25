@@ -37,6 +37,9 @@ const main=new Element('main'),viewer=new Element('viewer');
 const siteConfig=JSON.parse(fs.readFileSync('family.config.json','utf8'));
 const D0=JSON.parse(fs.readFileSync('sample-data/archive.json','utf8'));
 eval(model+'\n'+layoutJs+'\n'+sidesJs+'\n'+chartJs+'\n'+`
+ const r=(top,bottom)=>({top,bottom});
+ assert.deepEqual(clearBand([],500),r(0,500));
+ assert.deepEqual(clearBand([r(-60,-6),r(0,0),r(14,64),r(67,110),r(440,490)],500),r(110,440));
  D=D0;apply(empty());
  const ancestorIds=new Set(['s']);for(const k of ancestorIds)for(const p of people[k].parents)if(p)ancestorIds.add(p);
  for(const viewport of [[320,443],[390,711],[768,891],[1024,700],[1440,880],[660,296]]){
