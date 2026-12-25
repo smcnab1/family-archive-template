@@ -1,45 +1,124 @@
 # Family Archive Template
 
-A private family tree and research archive for Cloudflare Workers. Explore tree, graph, pedigree and fan views, attach evidence to people, and keep versioned edits. The template includes seven fictional profiles and two fictional records.
+Family Archive Template is a private family tree and research archive that you host on your own Cloudflare account. Browse your family as a tree, graph, pedigree or fan chart, attach evidence to people, and keep a history of every edit. It comes with a small fictional family so you can try it before adding your own.
 
-## Run locally
+[![MIT License][license-shield]][license-url]
 
-Clone your copy of this repository. Use Node.js 22.19 or later, npm and Python 3.
+![The fictional Example family shown in the tree view, with seven people across three generations](docs/images/example-tree.png)
+
+## Explore the archive
+
+| View | What you can do |
+| --- | --- |
+| Tree, Graph, Pedigree and Fan | Move around the family, zoom, and trace the connection between two people. |
+| People | Search and open each person's profile, dates, places and story, and edit them. |
+| Records | Keep research records and evidence, filter them, and export them as CSV. |
+| Research | Read research notes and sources. You can hide this section in the config. |
+| Archive settings | Download a private backup, see version history, export GEDCOM, and import a GEDCOM or backup. |
+
+## Quick start
+
+You need Node.js 22.19 or later, npm and Python 3. A free Cloudflare account is enough to publish it.
+
+1. Select **Use this template** at the top of this repository, then **Create a new repository**. Choose **Private** if you plan to keep any family files in the project. Then clone your new repository:
+
+   ```sh
+   git clone https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git family-archive
+   cd family-archive
+   npm install
+   ```
+
+2. Try the fictional sample on your own computer:
+
+   ```sh
+   npm run build
+   npm run db:local
+   npm run dev
+   ```
+
+   Open the local address shown in the terminal, usually [http://127.0.0.1:8787](http://127.0.0.1:8787). Press Ctrl-C to stop.
+
+3. Make it yours in [family.config.json](family.config.json). See [Customise](#customise).
+
+4. Copy the example Cloudflare settings and sign in to Cloudflare:
+
+   ```sh
+   cp wrangler.example.jsonc wrangler.jsonc
+   npx wrangler login
+   ```
+
+5. Create your database. Copy the `database_id` it prints into `wrangler.jsonc`, replacing the placeholder ID.
+
+   ```sh
+   npx wrangler d1 create your-archive-db
+   ```
+
+6. Before your first deploy, set `"sampleData": false` in `family.config.json` if you don't want the fictional family online. Then build, create the database tables and deploy:
+
+   ```sh
+   npm run build
+   npx wrangler d1 execute DB --remote --config wrangler.jsonc --file drizzle/0000_archive_versions.sql
+   npx wrangler deploy --config wrangler.jsonc
+   ```
+
+7. Lock it with Cloudflare Access, which is free for up to 50 users. Until this is done, the site refuses every visitor.
+
+   1. In the Cloudflare dashboard, open **Workers & Pages**, select your Worker, then **Settings**, then **Domains & Routes**. Enable Cloudflare Access on the `workers.dev` address.
+   2. In **Zero Trust**, open the Access application and set an Allow policy that lists only the email addresses you choose. Protect the whole address.
+   3. Put your Access team address, the application's Audience (AUD) tag and the same allowed emails into `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ACCESS_ALLOWED_EMAILS` in `wrangler.jsonc`, then deploy again.
+   4. In a signed-out browser, check that the homepage asks you to sign in. Then sign in with an allowed email.
+
+   See [Cloudflare's Access guide for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
+
+## Import your family tree
+
+1. Export your tree as a GEDCOM file (`.ged`) from your genealogy app, such as Gramps, Ancestry or FamilySearch. If your data is in a CSV file, import it into one of those apps and export it as GEDCOM.
+2. Set `"sampleData": false` in `family.config.json`, then run `npm run build` again. For local testing, start with a fresh local database if you edited the sample.
+3. Open the archive, go to **Archive settings**, and choose your file under **Import or restore**.
+4. Review the proposed people and links, select **Apply changes**, and wait for **Saved**.
+
+The importer reads GEDCOM 5.5 and 7, up to 250 people per file and 1,200 people per archive. It brings in people, dates, places, notes and supported relationships. Each import adds new profiles and never merges people by name, so check for duplicates after importing.
+
+## Customise
+
+Edit [family.config.json](family.config.json) and run `npm run build` again.
+
+| Setting | What it changes |
+| --- | --- |
+| `siteTitle` | The name shown in the browser tab and app header. |
+| `familyName` | The family name shown in the header. |
+| `intro` | The short line shown above the tree. |
+| `theme.light` and `theme.dark` | The main, accent and background colours, as six-digit hex codes. |
+| `features.sampleData` | Shows the fictional sample when `true`. Set it to `false` before importing your own tree. |
+| `features.research` | Shows or hides the Research section. |
+
+Cloudflare settings, including the database ID and the Access values, go in `wrangler.jsonc`, which Git ignores. Keep the placeholders in `wrangler.example.jsonc` as they are.
+
+## Keep it free and private
+
+- The default setup uses Cloudflare Workers, D1 and Access on their free plans. No paid service is needed.
+- Attachments are off by default. An optional private R2 bucket turns them on, but R2 charges beyond its free allowance, so leave it off to stay free.
+- Your family data lives in your own Cloudflare D1 database, not in this repository. Add real data through the private site only.
+- Keep GEDCOM files, photos, notes, backups and exports out of Git. Store them in the ignored `data/` folder or outside the project. `wrangler.jsonc`, `.dev.vars` and `.env` are ignored too.
+- If your repository is public, keep `family.config.json` generic, because the family name and intro are published with it.
+- Backups and GEDCOM exports include living people and are not encrypted, so store them somewhere safe.
+
+## Development checks
 
 ```sh
-git clone 'REPOSITORY_URL' family-archive-template
-cd family-archive-template
-npm ci
-npm run build
-npm run db:local
-npm run dev
+npm test
+npm audit --omit=dev
 ```
 
-Open [http://127.0.0.1:8787](http://127.0.0.1:8787). The local runner listens on loopback and uses a local D1 database. Use `npm test` to build and run the test suite.
+`npm test` builds the site and runs the test suite.
 
-## Configure and import
+## Security
 
-- Edit [family.config.json](family.config.json) to set the site title, family name, introductory text and light and dark theme colours. Use six-digit hex colours. Set `features.research` to `false` to hide the Research section.
-- Set `features.sampleData` to `false` and update the introduction before importing a real tree. Rebuild and restart the preview. If you edited the sample, start with a fresh local D1 database or a separate Wrangler persistence directory before switching to real profiles.
-- In **Archive settings**, choose a `.ged` or `.gedcom` file, review the proposed profiles, select **Apply changes**, and wait for **Saved**. The importer accepts GEDCOM 5.5 and 7, with up to 250 people per file and 1,200 people per archive. It imports people, dates, places, notes and supported relationships. Each import creates new profiles. For a CSV source, export it as GEDCOM from your genealogy tool first. The Records view can export filtered evidence as CSV.
+Please do not report security problems in a public issue. See [SECURITY.md](SECURITY.md).
 
-## Deploy your own private archive
+## Licence
 
-1. Use the Workers Free plan and the Cloudflare Zero Trust Free plan. Create a new D1 database in your account. In its D1 console, run the schema in [0000_archive_versions.sql](drizzle/0000_archive_versions.sql) once. Copy `wrangler.example.jsonc` to `wrangler.jsonc` and enter your own Worker name, database name and database ID. [D1 setup](https://developers.cloudflare.com/d1/get-started/) · [Cloudflare plans](https://www.cloudflare.com/plans/)
-2. Rebuild with the sample turned off. Deploy from your checkout with the command below. The production entry point returns 403 until it can verify a valid Access token and an allowed email. Keep preview URLs disabled and use one protected hostname. [Workers Access setup](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
-3. In **Workers & Pages → your Worker → Settings → Domains & Routes**, enable Cloudflare Access on the `workers.dev` hostname. In Zero Trust, set an Allow policy for specific email addresses. Protect the whole hostname. If you switch to a custom domain, protect that hostname and disable `workers.dev`.
-4. Set `ACCESS_TEAM_DOMAIN` to your Cloudflare Access team URL, `ACCESS_AUD` to this application's Audience tag and `ACCESS_ALLOWED_EMAILS` to the comma-separated addresses in your Allow policy. Set them in the ignored `wrangler.jsonc` under `vars` or as Worker environment variables in the dashboard. If using dashboard-managed vars, add `"keep_vars": true` to the ignored config and remove the placeholder `vars` block. Redeploy after changing local vars. [Access token and Audience tag](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
-5. Verify in a signed-out browser that the homepage and `/api/archive` both require sign-in. Then sign in with an allowed email and import your tree. Each signed-in identity has its own archive. Allowing another email gives that person a separate archive.
+This project is available under the [MIT licence](LICENSE).
 
-```sh
-npm run build
-npx wrangler deploy --config wrangler.jsonc
-```
-
-## Keep family data private
-
-- Import real data through the private site. The build reads the public config and fictional fixture. Keep family names, GEDCOMs, photos, research notes, database exports and backups out of Git. Store local files under the ignored `data/` directory or outside the checkout. Keep `family.config.json` generic if your repository is public.
-- Your private revisions live in your own D1 database. A local import stays in local D1. To transfer it, download a private backup and restore it once in the hosted archive. Backups, exports and unsent browser edits can contain sensitive details. Keep downloads secure and use a trusted browser profile for edits.
-- The default D1 setup supports revisions up to 1 MiB without attachments. An optional private Standard R2 bucket bound as `BUCKET` enables attachments up to 12 MiB and revisions up to 8 MiB. Leave all public bucket access disabled. R2 is metered beyond its free allowance. Keep the binding absent for the D1-only setup. [R2 pricing and free allowance](https://developers.cloudflare.com/r2/pricing/)
-
-[MIT licence](LICENSE)
+[license-shield]: https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square
+[license-url]: LICENSE
