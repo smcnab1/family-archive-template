@@ -18,6 +18,7 @@ dialog{border:none;box-shadow:0 20px 80px #10231c24;color:var(--ink);padding:0;b
 .archive-intro{top:3.8rem;left:50%;transform:translateX(-50%);width:max-content;max-width:min(90%,40rem);margin:0;padding:.35rem .65rem;border-radius:.5rem;background:var(--paper);color:var(--sub);text-align:center;font-size:.85rem;pointer-events:none}
 @media(max-width:650px){.archive-intro{top:3.6rem}}
 .sides{top:22px;left:max(24px,env(safe-area-inset-left));white-space:nowrap}
-@media(max-width:1200px){.sides{top:82px;left:50%;transform:translateX(-50%)}.sides+.archive-intro{top:8.9rem}}
-@media(max-width:850px){.sides{top:74px}.sides+.archive-intro{top:8.3rem}}
-@media(max-height:510px) and (orientation:landscape){.sides{top:62px;left:max(14px,env(safe-area-inset-left));transform:none}.sides+.archive-intro{top:7.4rem}}
+@media(max-width:1200px){.sides{top:82px;left:50%;transform:translateX(-50%)}.canvas:has(+.sides) .archive-intro{top:8.9rem}}
+@media(max-width:850px),(max-height:510px) and (orientation:landscape){main:has(>.sides){display:flex;flex-direction:column}.canvas:has(+.sides){position:relative;flex:1;min-height:0}.sides{position:static;order:-1;align-self:center;flex:none;transform:none;margin:6px}.canvas:has(+.sides) .archive-intro{top:4.2rem}}
+@media(max-height:510px) and (orientation:landscape){.canvas:has(+.sides){position:static}.canvas:has(+.sides) #chart{display:block}.sides{align-self:flex-start;margin-left:max(14px,env(safe-area-inset-left))}.canvas:has(+.sides) .switcher{left:auto;right:calc(max(14px,env(safe-area-inset-right)) + 62px);transform:none;margin:0}.canvas:has(+.sides) .switcher svg{display:none}.canvas:has(+.sides) .archive-intro{top:auto;bottom:6px;left:calc(max(14px,env(safe-area-inset-left)) + 97px);right:calc(max(14px,env(safe-area-inset-right)) + 248px);width:auto;line-height:1.25;max-width:none;transform:none;justify-content:center}}
+@media(max-width:650px) and (max-height:510px) and (orientation:landscape){.canvas:has(+.sides) .switcher{right:12px}.canvas:has(+.sides) .archive-intro{left:126px;right:230px;font-size:.75rem}}

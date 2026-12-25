@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process'),{test}=require('node:test');
-const {sidePeople,sideNames,sideFromUrl}=new Function(fs.readFileSync('sides.js','utf8')+';return {sidePeople,sideNames,sideFromUrl}')();
+const {sidePeople,sideNames,sideFromUrl,sideUrl}=new Function(fs.readFileSync('sides.js','utf8')+';return {sidePeople,sideNames,sideFromUrl,sideUrl}')();
 const person=(father=null,mother=null)=>({parents:[father,mother]});
 const people={root:person('dad','mum'),sibling:person('dad','mum'),dad:person('grandad','gran'),mum:person(null,'nan'),
  grandad:person('shared'),gran:person(),nan:person('shared'),shared:person(),partner:person()};
@@ -28,6 +28,13 @@ test('The address only selects a configured side',()=>{
  assert.equal(sideFromUrl(config,'?side=maternal'),'maternal');
  for(const s of ['','?side=both','?side=constructor','?side=x'])assert.equal(sideFromUrl(config,s),'both');
  assert.equal(sideFromUrl({},'?side=maternal'),'both');
+});
+test('The address drops an unused side and keeps everything else',()=>{
+ const at=(q,side)=>sideUrl('https://a.test/'+q,side);
+ assert.equal(at('?a=1&side=x&b=2#c','both'),'https://a.test/?a=1&b=2#c');
+ assert.equal(at('?side=x','both'),'https://a.test/');
+ assert.equal(at('?a=b%20c','both'),'https://a.test/?a=b%20c');
+ assert.equal(at('?a=1','maternal'),'https://a.test/?a=1&side=maternal');
 });
 test('The build rejects incomplete sides',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sides-')),site=JSON.parse(fs.readFileSync('family.config.json','utf8'));
