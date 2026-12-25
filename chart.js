@@ -29,7 +29,9 @@ const READABLE=.85;
 // Opens on the largest of these areas that stays readable. A large tree never opens zoomed out to fit.
 function landingView(frame,boxes,root,max=1){
   for(const box of boxes){const view=frame(box,max);if(view.z>=READABLE)return view}
-  return {x:root.x,y:root.y,z:READABLE};
+  // On the narrowest phones, the closest relatives a little smaller beat one card and two cut-off ones.
+  const near=frame(boxes.at(-1),max);
+  return near.z>=.75?near:{x:root.x,y:root.y,z:READABLE};
 }
 function boxAround(nodes){
   const x=nodes.map(n=>n.x),y=nodes.map(n=>n.y),left=Math.min(...x)-98,top=Math.min(...y)-38;
@@ -179,12 +181,12 @@ function chart(reset=true){
     $('main').innerHTML='<section class="wrap"><h1>'+esc(sideNames(siteConfig,side).title)+'</h1><p>'+esc(siteConfig.intro)+'</p>'+(readOnly()?'':btn('settings','Import a GEDCOM','primary')+btn('addPerson','Add a person','border'))+'</section>';
     return;
   }
-  const graph=mode==='graph',fan=mode==='fan',tree=mode==='tree';
-  const result=layout(mode,sidePeople(people,side,edges),edges,chosen),nodes=result.nodes;
+  const narrow=$('main').clientWidth<=650,graph=mode==='graph',fan=mode==='fan',tree=mode==='tree';
+  const result=layout(mode,sidePeople(people,side,edges),edges,chosen,narrow?24:78),nodes=result.nodes;
   const by=new Map(nodes.map(n=>[n.id,n])),active=by.get(chosen)||nodes[0];
   const route=trace?.length?new Set(trace):null;
   const near=new Set([chosen]),maybe=new Map();
-  const linkLabel=e=>people[e.to].name+' is '+relation(e,e.from).toLowerCase()+' of '+people[e.from].name+'. '+linkCertainty(e)+'. '+e.assessment;
+  const linkLabel=e=>people[e.to].name+' is '+relation(e,e.from).toLowerCase()+' of '+people[e.from].name+'. '+linkCertainty(e)+'. '+assessment(e);
   const edgeHtml=result.edges.map(e=>{
     const {from,to}=e;
     const hot=from===chosen||to===chosen;
@@ -200,7 +202,7 @@ function chart(reset=true){
   function jumpSelect(){
     const depths=[...new Set(nodes.map(n=>n.depth))].sort((a,b)=>b-a);
     const option=(value,name,count)=>'<option value="'+value+'">'+esc(name)+' ('+count+')</option>';
-    const branches=(D.branches||[]).map(([name],i)=>[i,name,branchPeople(i).filter(id=>by.has(id)).length]).filter(b=>b[2]);
+    const branches=shownBranches().map(({i,name})=>[i,name,branchPeople(i).filter(id=>by.has(id)).length]).filter(b=>b[2]);
     return '<select id="jump" aria-label="Jump to a generation or branch"><option value="">Jump to…</option><optgroup label="Generations">'+
       depths.map(d=>option('g'+d,generationName(d,people[root.id].name.split(' ')[0]),nodes.filter(n=>n.depth===d).length)).join('')+'</optgroup>'+
       (branches.length?'<optgroup label="Branches">'+branches.map(([i,name,count])=>option('b'+i,name,count)).join('')+'</optgroup>':'')+'</select>';
@@ -217,8 +219,12 @@ function chart(reset=true){
     familyCamera.centre(n.x,n.y,Math.max(READABLE,Math.min(1,familyCamera.state.z)));
   }
   function landing(frame){
-    const kin=familyLinks(people,edges)[root.id],at=ids=>[root,...ids.map(id=>by.get(id)).filter(Boolean)];
-    return landingView(frame,[result.bounds,boxAround(at([...kin.parents,...kin.siblings,...kin.partners,...kin.children])),boxAround(at([...kin.parents]))],root,graph?.95:1); // Under 100% the graph uses short certainty marks.
+    const kin=familyLinks(people,edges)[root.id],at=ids=>[root,...ids.map(id=>by.get(id)).filter(Boolean)],parents=[...kin.parents];
+    // Pedigree has no children or siblings to show, so it opens on the grandparents instead.
+    const around=mode==='pedigree'?parents.flatMap(id=>people[id].parents):[...kin.siblings,...kin.partners,...kin.children];
+    // A phone has height to spare, so a row of grandparents above is shown whole rather than cut off at the top.
+    const raised=b=>tree&&narrow&&nodes.some(n=>n.y<b.y&&n.y>b.y-184&&Math.abs(n.x-b.x-b.width/2)<b.width/2+98)?[{...b,y:b.y-184,height:b.height+184},b]:[b];
+    return landingView(frame,[result.bounds,...raised(boxAround(at([...parents,...around]))),...raised(boxAround(at(parents)))],root,graph?.95:1); // Under 100% the graph uses short certainty marks.
   }
   const labels={tree:'Tree',graph:'Graph',pedigree:'Pedigree',fan:'Fan'};
   const toggles=Object.entries(labels).map(([id,label])=>'<button type="button" data-act="chart:mode:'+id+'" aria-pressed="'+(mode===id)+'">'+icon(id)+label+'</button>').join('');

@@ -31,7 +31,7 @@ function scopeSelect(id,value){
   const option=(v,name)=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(name)+'</option>'
   const group=(name,options)=>options.length?'<optgroup label="'+name+'">'+options.join('')+'</optgroup>':''
   const sides=Object.entries(siteConfig.sides||{}).map(([k,s])=>option('side:'+k,s.label))
-  const branches=(D.branches||[]).map(([name],i)=>option('branch:'+i,name))
+  const branches=shownBranches().map(({i,name})=>option('branch:'+i,name))
   return sides.length+branches.length?'<select id="'+id+'" aria-label="Side or branch">'+option('','Whole family')+group('Sides',sides)+group('Branches',branches)+'</select>':''
 }
 function scopePeople(value){
@@ -40,10 +40,9 @@ function scopePeople(value){
   return derive('scope'+value,()=>new Set(type==='side'?Object.keys(sidePeople(people,key,edges)):branchPeople(Number(key))))
 }
 const detailNames={dates:'dates',place:'place',story:'biography',refs:'sources',parents:'parents'}
-// Reads the recorded person, so hiding living people's details does not report them as gaps.
-const missingDetails=id=>{
-  const p=people[id]
-  const has={dates:isLiving(id)||dates(p)!=='Dates unknown',place:p.place||p.location,story:p.story,refs:p.refs.length,parents:p.parents.some(Boolean)}
+// A living person's dates count as recorded, unless living people's details are hidden.
+const missingDetails=(id,p=shown(id))=>{
+  const has={dates:isLiving(id)&&!isHidden(id)||dates(p)!=='Dates unknown',place:p.place||p.location,story:p.story,refs:p.refs.length,parents:p.parents.some(Boolean)}
   return Object.keys(detailNames).filter(k=>!has[k])
 }
 const firstYear=p=>Number(String(p.born||recordedDates(p)||p.died||'').match(/\d{4}/)?.[0]||9999)

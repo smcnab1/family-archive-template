@@ -86,6 +86,15 @@ eval(model+'\n'+layoutJs+'\n'+sidesJs+'\n'+browseJs+'\n'+chartJs+'\n'+`
    const cam=familyCamera,start={...cam.state},at=(n)=>Math.abs(n.x-cam.state.x)*cam.state.z<=W/2&&Math.abs(n.y-cam.state.y)*cam.state.z<=H/2;
    const nodes=layout(mode,people,edges,'root').nodes,by=new Map(nodes.map(n=>[n.id,n]));
    assert.ok(start.z>=READABLE&&start.z<=1,mode+' opens at '+start.z);assert.ok(at(by.get('root')),mode);
+   if(mode==='pedigree'){
+     // Whole cards, not only their centres.
+     const whole=n=>(Math.abs(n.x-cam.state.x)+98)*cam.state.z<=W/2&&(Math.abs(n.y-cam.state.y)+38)*cam.state.z<=H/2;
+     const seen=(W>650?['root','a1','b1','a2','b2']:['root','a1','b1']).map(id=>map.chart.children.findIndex(c=>c.key===id));
+     const drawn=layout(mode,people,edges,'root',W>650?78:24).nodes;
+     for(const i of seen)assert.ok(whole(drawn[i]),'Pedigree opens on '+drawn[i].id);
+     chartAction('chart','fit');chartAction('chart','core');for(const k of 'xyz')assert.ok(Math.abs(cam.state[k]-start[k])<.01,'Re-centre returns to the pedigree opening view');
+   }
+   if(mode==='tree'&&W<=650)for(const id of ['a2','b2'])assert.ok((by.get(id).y-38-cam.state.y)*cam.state.z>=-H/2,'A phone never cuts the grandparents off at the top');
    if(mode==='tree'){
      chartAction('chart','fit');assert.ok(cam.state.z<.2,'Fit all is the only way to see everyone at once');
      $('jump').onchange({target:{value:'g3'}});

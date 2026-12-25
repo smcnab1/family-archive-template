@@ -487,7 +487,8 @@ test('Hiding living people removes their stories', async () => {
   assert.equal(app.run(`!!findStory('person-moss')`), false)
   assert.equal(app.run(`!!findStory('person-dell')`), true)
   assert.equal(app.run(`JSON.stringify([...stories(),...issues()]).includes('Moss paints')`), false)
-  assert.equal(app.run(`missingDetails('moss').includes('dates')`), false, 'A hidden date is not a gap')
+  assert.equal(app.run(`missingDetails('moss').includes('dates')`), true, 'A hidden person is not counted as having dates')
+  assert.equal(app.run(`issues().some(i=>i.kind==='detail'&&i.who[0]==='moss'&&/dates|biography/.test(i.text))`), false, 'A hidden date is not a research gap')
 })
 
 test('People can be filtered by side, branch, certainty and completeness', async () => {

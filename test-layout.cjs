@@ -41,3 +41,20 @@ for(const mode of ['tree','graph','fan','pedigree']){
  assert.ok(detached.nodes.some(n=>n.id==='unlinked'));
  console.log(mode, ids.length,'focus targets passed. Default view:',nodes.length,'people and',links.length,'links.');
 }
+
+// Six full generations of invented ancestors, with gaps, so columns of very different heights meet.
+{
+ const big={},links=[];
+ const add=(id,g)=>{big[id]={parents:[null,null]};if(g<9&&(g<5||id.length*7%3||id.endsWith('a')))for(const [i,l] of ['a','b'].entries()){big[id].parents[i]=id+l;links.push({type:'parent',from:id,to:id+l});add(id+l,g+1)}};
+ add('r',0);
+ for(const gap of [24,78]){
+  const {nodes,edges:drawn}=layout('pedigree',big,links,'r',gap),at=new Map(nodes.map(n=>[n.id,n]));
+  assert.ok(nodes.length>200);assert.equal(nodes.length,Object.keys(big).length);
+  for(const id of ['ra','rb','raa','rbb'])assert.ok(Math.abs(at.get(id).y-at.get('r').y)<=150&&at.get(id).x<=2*(196+gap)+at.get('r').x,'Parents and grandparents stay beside the root');
+  for(const a of nodes)for(const b of nodes)if(a!==b)assert.ok(Math.abs(a.x-b.x)>=196||Math.abs(a.y-b.y)>=76,'Cards never overlap');
+  // Vertical line segments from different families must not touch, or the drawing would suggest a wrong parent.
+  const runs=drawn.map(l=>({from:l.from,x:Number(l.d.match(/Q([-\d.]+),/)?.[1]),ys:[at.get(l.from).y,at.get(l.to).y].sort((a,b)=>a-b)})).filter(r=>!Number.isNaN(r.x));
+  for(const a of runs)for(const b of runs)if(a.from!==b.from&&Math.abs(a.x-b.x)<2)assert.ok(a.ys[1]<b.ys[0]||b.ys[1]<a.ys[0],a.from+' and '+b.from);
+ }
+ console.log('A large pedigree keeps the first generations together, without overlapping cards or lines');
+}

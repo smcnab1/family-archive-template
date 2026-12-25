@@ -22,7 +22,9 @@ async function action(key){
  if(a==='close')return dismiss();
  if(['person','search','settings','add','doc','legend','trace','edit','connect','newRecord','history','resolve'].includes(a))return openView(a,b);
  if(a==='theme'){theme=b;appearance();try{localStorage.setItem('family-archive-appearance',b)}catch{}return showPanel()}
- if(a==='living'){showLiving=b!=='Off';try{localStorage.setItem('family-archive-living',b)}catch{}render(false);return showPanel()}
+ if(a==='living'){showLiving=b!=='Off';try{localStorage.setItem('family-archive-living',b)}catch{}
+  // The lists change, so a filter may name a place, branch or type that is no longer offered.
+  storyFilter=storyFilters();register=regFilters();peopleFilter=peopleFilters();triageFilter=triageFilters();render(false);return showPanel()}
  if(a==='addPerson')return openView('edit','');
  if(a==='editRecord')return openView('newRecord',b);
  if(a==='linkEdit')return openView('connect',b,c);
@@ -36,7 +38,7 @@ async function action(key){
  if(a==='showTrace'){reveal(vTrace);trace=vTrace;chosen=trace[0];mode='graph';return go('Tree')}
  if(a==='clearTrace'){trace=null;return chart(false)}
  if(a==='view')return viewRecord(b);
- if(a==='scan'||a==='photo')return viewImages([{url:people[b][a],title:people[b].name}]);
+ if(a==='scan'||a==='photo')return viewImages([{url:shown(b)[a],title:people[b].name}]);
  if(a.startsWith('r')&&/^r[A-Z]/.test(a))return recordAction(a,b,c);
  return manageAction(a,b)
 }

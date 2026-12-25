@@ -39,8 +39,45 @@ const dates=p=>recordedDates(p)||[p.born,p.died&&'d. '+p.died].filter(Boolean).j
 // The base profile is checked too, so an edit to dates cannot unmark someone.
 const isLiving=id=>!people[id].died&&(isPrivate(D.people[id]?.dates)||isPrivate(people[id].dates));
 const isHidden=id=>!showLiving&&isLiving(id);
-// Use this to display a person. Editors, saves and exports read people directly.
-const shown=id=>isHidden(id)?{...people[id],born:'',dates:'',story:''}:people[id];
+// Text as plain lower-case words, so punctuation, accents and line breaks never hide a match.
+const plainWords=s=>normal(s).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// Ways a text can name someone: the full name, first and last name in either order (with up to two words
+// between), and any name in quotes or brackets. A first name alone is too common to match.
+function nameForms(name){
+ const aside=/(?<=^|\s)(?:["“]([^"”]+)["”]|['‘]([^'’]+)['’]|[(\[]([^)\]]+)[)\]])(?=[\s,]|$)/g;
+ const main=plainWords(name.replace(aside,' ')).replace(/ (jr|sr|i{2,3}|iv)$/,'').split(' '),[first,last]=[main[0],main.at(-1)];
+ const forms=[plainWords(name),main.join(' ')];
+ if(main.length>1)forms.push(first+'(?: \\S+){0,2} '+last,last+' '+first);
+ for(const [,double,single,bracket] of name.matchAll(aside)){
+  // Brackets often hold a birth surname, which the whole family shares, so they only count beside another name.
+  const other=plainWords(double||single||bracket).replace(/^(nee|born|formerly|aka|known as) /,'');
+  if(other)forms.push(...(bracket?[]:[other]),first+' '+other,other+' '+last)
+ }
+ return forms.filter(Boolean)
+}
+const hiddenNames=()=>derive('hiddenNames',()=>{
+ const forms=Object.keys(people).filter(isHidden).flatMap(id=>[people[id].name,D.people[id]?.name||'']).flatMap(nameForms);
+ return forms.length?new RegExp('(?:^| )(?:'+[...new Set(forms)].join('|')+')(?= |$)'):null
+});
+const mentionsHidden=(...text)=>!showLiving&&!!hiddenNames()?.test(plainWords(text.flat(Infinity).join(' ')));
+// Everything below hides a whole item when it is linked to a hidden person or names one. Display, counts,
+// filters and search must use these lists, not records, D.branches, D.placeNotes or D.logbook.
+const hiddenRecords=()=>derive('hiddenRecords',()=>new Set(showLiving?[]:records.filter(r=>regPeople(r).some(isHidden)||
+ mentionsHidden(Object.entries(r).map(([k,v])=>k==='scan'?'':v),D.pictures?.[r.pic],D.transcriptions?.[r.id],state.memo[r.id]?.text,(D.manifest||[]).filter(m=>m?.id===r.id).map(m=>[m.original,m.file]))).map(r=>r.id)));
+const openRecord=id=>!hiddenRecords().has(id);
+const shownRecords=()=>derive('shownRecords',()=>records.filter(r=>openRecord(r.id)));
+const allShown=codes=>String(codes||'').split(' ').every(openRecord);
+const shownBranches=()=>derive('shownBranches',()=>(D.branches||[]).map(([name,why,codes],i)=>({i,name,why,codes})).filter(b=>allShown(b.codes)&&!mentionsHidden(b.name,b.why)));
+const shownLog=()=>(D.logbook||[]).filter(entry=>!mentionsHidden(entry));
+const assessment=e=>[e.from,e.to].some(id=>people[id]&&isHidden(id))||mentionsHidden(e.assessment)?'Living people’s details are hidden.':e.assessment;
+const orHidden=text=>showLiving?text:'Nothing to show while living people’s details are hidden.';
+// Use this to display a person. Editors, saves, backups and GEDCOM exports read people directly.
+const shown=id=>showLiving?people[id]:derive('shown',()=>Object.fromEntries(Object.entries(people).map(([id,p])=>{
+ const next={...p,refs:p.refs.filter(openRecord)};
+ if(isHidden(id))Object.assign(next,{born:'',dates:'',url:'',scan:''});
+ for(const field of ['story','source','notes'])if(isHidden(id)||mentionsHidden(p[field]))next[field]='';
+ return [id,next]
+})))[id];
 function linkKey(e){return [e.type,e.from,e.to].join('~')}
 function compose(s){
  const pp=copy(D.people),rr=[...D.library];
@@ -98,7 +135,8 @@ function derive(key,build){
  key+=showLiving;if(!derived.has(key))derived.set(key,build());return derived.get(key)
 }
 const locations=p=>[...new Set([p.place,p.location].filter(Boolean).flatMap(v=>v.split(' · ')).filter(v=>v!=='Family account'))];
-const placeNames=()=>derive('places',()=>[...new Set([...Object.keys(D.townRefs||{}),...Object.keys(D.placeNotes||{}),...Object.values(people).flatMap(locations)])].sort());
+const placeNames=()=>derive('places',()=>[...new Set([...Object.keys(D.townRefs||{}),...Object.keys(D.placeNotes||{}),...Object.values(people).flatMap(locations)])].filter(name=>showLiving||
+ allShown(Object.hasOwn(D.townRefs||{},name)?D.townRefs[name]:'')&&!mentionsHidden(name,Object.hasOwn(D.placeNotes||{},name)?D.placeNotes[name]:'')&&!Object.keys(people).some(id=>isHidden(id)&&locations(people[id]).includes(name))).sort());
 function findPath(start,end,all=true){
  let visited=new Map([[start,null]]),queue=[start];
  for(const k of queue){

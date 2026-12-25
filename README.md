@@ -15,7 +15,7 @@ Family Archive Template is a private family tree and research archive that you h
 | People | Search, filter by side, branch, certainty or missing details, and open or edit each profile. |
 | Records | Browse photos in a gallery, filter sources and documents by type, view images full screen, and export as CSV. |
 | Research | Work through conflicts, unproven links, searches and missing details, then read branches, a timeline, places and the log. You can hide this section in the config. |
-| Archive settings | Show or hide living people's dates and biographies in this browser, download a private backup, see version history, export GEDCOM, and import a GEDCOM or backup. |
+| Archive settings | [Show or hide living people's details](#living-peoples-details) in this browser, download a private backup, see version history, export GEDCOM, and import a GEDCOM or backup. |
 
 ## Quick start
 
@@ -128,7 +128,7 @@ The Stories page needs no setup. It is built from the archive each time it opens
 - a record with a picture and at least 140 characters of detail becomes a photograph story
 - place notes and research branches become place and family line stories
 
-Hiding living people's details hides their stories too.
+Hiding [living people's details](#living-peoples-details) hides their stories too.
 
 Records in `archive.json` can carry these optional text fields. Without them the site works out a sensible value.
 
@@ -139,6 +139,22 @@ Records in `archive.json` can carry these optional text fields. Without them the
 | `type` | The type shown in the Records filter. Otherwise it is guessed from the title, then the source. |
 | `priority` | `High`, `Medium` or `Low` in Research. Otherwise conflicts come first, and direct ancestors move up one level. |
 | `status` | The status shown in Research. Otherwise it follows the grade, the next step and your review flag. |
+
+### Living people's details
+
+A person counts as living when their `dates` field is `Private` and no death is recorded. Anyone else is treated as not living, so check that field for everyone it should cover.
+
+Turning off **Show living people's details** in Archive settings hides:
+
+- living people's dates, biographies, life stories, notes, sources and attached documents
+- every record, place, branch and log entry that is linked to a living person or names one, on every page, in search results, counts and filters, and in the CSV export
+- another person's biography, notes or source, or the explanation of a family link, when it names a living person
+
+A place is linked to the living people recorded there, and a place or branch is also hidden when it lists a hidden record. Text names someone when it contains their full name, their first and last names in either order, or a nickname written in quotes or brackets in their name. Living people's names, photographs and places stay visible on their own cards.
+
+Text that is not linked to a living person and does not name them that way cannot be hidden automatically. "Her grandson was born in 2002" stays visible, so check notes like that yourself.
+
+This is a display setting saved in one browser, not access control. The details are still sent to the browser, and anyone who can open the archive can turn the setting back on. Editing forms, private backups and GEDCOM exports still include everything. Use Cloudflare Access to decide who can open the archive.
 
 ### Family sides
 
