@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const model=fs.readFileSync('app/model.js','utf8'),chartJs=fs.readFileSync('chart.js','utf8'),layoutJs=fs.readFileSync('layouts.js','utf8'),sidesJs=fs.readFileSync('sides.js','utf8');
+const model=fs.readFileSync('app/model.js','utf8'),chartJs=fs.readFileSync('chart.js','utf8'),layoutJs=fs.readFileSync('layouts.js','utf8'),sidesJs=fs.readFileSync('sides.js','utf8'),browseJs=['records.js','browse.js','stories.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
 let W=1200,H=720,map={},focus;
 class Element {
  constructor(id){this.id=id;this.events={};this.attrs={};this.children=[];this.style={};if(id)map[id]=this}
@@ -32,11 +32,11 @@ class ResizeObserver { observe(){} disconnect(){} }
 const window={matchMedia:()=>({matches:true}),addEventListener(){}},document={getElementById:id=>map[id],createElement:()=>new Element(),querySelector:()=>new Element()};
 class Image {naturalWidth=2400;naturalHeight=3600;set src(s){this.onload()}}
 const requestAnimationFrame=f=>f(performance.now()+300),cancelAnimationFrame=()=>{};
-const icon=s=>s,btn=(a,b)=>'<button data-act="'+a+'">'+b+'</button>';
+const icon=s=>s,btn=(a,b,c,aria)=>'<button data-act="'+a+'"'+(aria?' aria-label="'+aria+'"':'')+'>'+b+'</button>';
 const main=new Element('main'),viewer=new Element('viewer');
 const siteConfig=JSON.parse(fs.readFileSync('family.config.json','utf8'));
 const D0=JSON.parse(fs.readFileSync('sample-data/archive.json','utf8'));
-eval(model+'\n'+layoutJs+'\n'+sidesJs+'\n'+chartJs+'\n'+`
+eval(model+'\n'+layoutJs+'\n'+sidesJs+'\n'+browseJs+'\n'+chartJs+'\n'+`
  const r=(top,bottom)=>({top,bottom});
  assert.deepEqual(clearBand([],500),r(0,500));
  assert.deepEqual(clearBand([r(-60,-6),r(0,0),r(14,64),r(67,110),r(440,490)],500),r(110,440));
@@ -73,7 +73,32 @@ eval(model+'\n'+layoutJs+'\n'+sidesJs+'\n'+chartJs+'\n'+`
    assert.equal(count,trace.length-1);
  }
  console.log('Route highlight and reset passed');
- trace=null;chosen='s';
+ trace=null;chosen='s';mode='tree';[W,H]=[1440,800];
+ assert.match(main.html,/aria-label="Re-centre on core family"/);assert.match(main.html,/aria-label="Fit all 7 people"/);
+ // 600 made-up people: a wide row of cousins hanging off four generations of ancestors.
+ const big={root:{name:'Root Test',parents:['a1','b1'],refs:[]}},links=[];
+ for(let g=1;g<5;g++)for(const l of ['a','b'])big[l+g]={name:l+g+' Test',parents:[g<4?l+(g+1):null,null],refs:l==='a'&&g===3?['Z1']:[]};
+ for(let i=0;Object.keys(big).length<600;i++)big['c'+i]={name:'Cousin '+i,parents:[i%2?'a3':'b4',null],refs:[]};
+ for(const [id,p] of Object.entries(big))for(const to of p.parents)if(to)links.push({type:'parent',from:id,to,tentative:false,assessment:'',refs:[]});
+ D={...D0,people:big,relationships:links,library:[{id:'Z1',title:'Test'}],branches:[['Test branch','',' Z1']]};apply(empty());chosen='root';
+ for(const [w,h] of [[1440,800],[390,640]])for(mode of ['tree','graph','pedigree','fan']){
+   [W,H]=[w,h];chart(true);
+   const cam=familyCamera,start={...cam.state},at=(n)=>Math.abs(n.x-cam.state.x)*cam.state.z<=W/2&&Math.abs(n.y-cam.state.y)*cam.state.z<=H/2;
+   const nodes=layout(mode,people,edges,'root').nodes,by=new Map(nodes.map(n=>[n.id,n]));
+   assert.ok(start.z>=READABLE&&start.z<=1,mode+' opens at '+start.z);assert.ok(at(by.get('root')),mode);
+   if(mode==='tree'){
+     chartAction('chart','fit');assert.ok(cam.state.z<.2,'Fit all is the only way to see everyone at once');
+     $('jump').onchange({target:{value:'g3'}});
+     assert.ok(cam.state.z>=READABLE);assert.ok(at(by.get('a3'))||at(by.get('b3')),'A generation jump lands on a direct ancestor');
+     $('jump').onchange({target:{value:'b0'}});assert.ok(cam.state.z>=READABLE&&at(by.get('a3')),'A branch jump lands on its people');
+     $('jump').onchange({target:{value:''}});
+     assert.ok(main.html.includes('Grandparents ('+nodes.filter(n=>n.depth===2).length+')'));assert.match(main.html,/Test branch \\(1\\)/);
+     chartAction('chart','core');for(const k of 'xyz')assert.ok(Math.abs(cam.state[k]-start[k])<.01,'Re-centre returns to the opening view');
+   }
+ }
+ assert.deepEqual([1,2,3,4,5,-1,-4].map(d=>generationName(d,'Root')),['Parents','Grandparents','Great-grandparents','2× great-grandparents','3× great-grandparents','Children','2× great-grandchildren']);
+ console.log('A 600 person tree opens at a readable size, and every jump stays readable');
+ D=D0;apply(empty());chosen='s';[W,H]=[660,296];
  for(side of ['paternal','maternal'])for(mode of ['tree','graph','pedigree','fan']){
    chart();assert.deepEqual(new Set(map.chart.children.map(n=>n.key)),new Set(side==='paternal'?['s','a','g','lumen']:['s','co','reed','ivar']));
  }

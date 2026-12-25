@@ -12,8 +12,12 @@ async function action(key){
  if(!prepared)return;
  if(a==='chart')return chartAction(a,b,c);
  if(a==='side'){setSide(b);chart();return document.querySelector('.sides [aria-pressed="true"]')?.focus({preventScroll:true})}
+ if(key==='page:Stories')openStory='';
  if(a==='page'&&(b!=='Research'||siteConfig.features.research))return go(b);
  if(a==='home'){chosen=Object.keys(people)[0]||'';trace=null;mode='tree';return go('Tree')}
+ if(a==='story'||a==='sPlace'||a==='sKind'||a==='sClear')return storyAction(a,b);
+ if(a==='more')return showMore(b);
+ if(a==='pClear')return clearPeople();
  if(a==='back')return back();
  if(a==='close')return dismiss();
  if(['person','search','settings','add','doc','legend','trace','edit','connect','newRecord','history','resolve'].includes(a))return openView(a,b);
