@@ -9,7 +9,7 @@ import worker, { serve } from './worker.js'
 const code = page.match(/<script id="code">([\s\S]*)<\/script>/)[1]
 const base = 'https://archive.example.test'
 
-async function open(demo, { search = '', sides = true } = {}) {
+async function open(demo, { search = '', sides = true, local = new Map() } = {}) {
   const env = { ...fixture().env, ...(demo && { PUBLIC_DEMO: 'true' }) }
   const log = { writes: [], disk: 0 }
   const nodes = {}
@@ -18,7 +18,7 @@ async function open(demo, { search = '', sides = true } = {}) {
     innerHTML: '', value: '', style: {}, dataset: {}, clientWidth: 1200, clientHeight: 720,
     classList: { add() {}, remove() {}, toggle() {} },
     addEventListener() {}, setAttribute() {}, focus() {}, remove() {}, insertAdjacentHTML() {}, matches: () => false,
-    querySelector: element, querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 0, left: 0 }),
+    querySelector: element, querySelectorAll: selector => selector === '.node' ? Array.from({ length: 50 }, element) : [], getBoundingClientRect: () => ({ top: 0, left: 0 }),
     getContext: () => ({ measureText: s => ({ width: s.length * 7.8 }) }),
     showModal() { this.open = true }, close() { this.open = false },
   })
@@ -35,7 +35,7 @@ async function open(demo, { search = '', sides = true } = {}) {
     window: { addEventListener() {}, matchMedia: () => ({ matches: true }) },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     ResizeObserver: class { observe() {} disconnect() {} },
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: key => local.get(key) ?? null, setItem: (key, value) => { local.set(key, value) } },
     indexedDB: { open() { log.disk++; throw Error('No local database') } },
     requestAnimationFrame() {}, cancelAnimationFrame() {}, setTimeout() {}, clearTimeout() {}, setInterval() {},
     async fetch(url, { method = 'GET', headers, body } = {}) {
@@ -71,7 +71,7 @@ function views({ run, nodes }) {
 }
 
 const viewing = new Set(['home', 'page', 'settings', 'search', 'person', 'doc', 'tab', 'focus', 'trace', 'showTrace', 'clearTrace', 'chart', 'side',
-  'legend', 'close', 'back', 'theme', 'ged', 'view', 'scan', 'photo', 'rCSV', 'rClear', 'rSection'])
+  'legend', 'close', 'back', 'theme', 'living', 'ged', 'view', 'scan', 'photo', 'rCSV', 'rClear', 'rSection'])
 const actions = html => [...html.matchAll(/data-act="([^":]+)/g)].map(m => m[1])
 const fields = /<form|<textarea|type="file"|id="(flag|memo|notes|status|syncStatus)"|Private notes|Save for review|Saved for review|My additions|Sync now/i
 
@@ -183,4 +183,121 @@ test('Adding a missing father keeps the mother on the maternal side', async () =
   app.run(`var save;submit=fn=>{save=fn};linkEditor('s','Overview')`)
   app.run(`save(new Map([['relative','a'],['type','parent'],['confidence','maybe'],['assessment','Test'],['refs','']]))`)
   assert.equal(app.run('JSON.stringify(people.s.parents)'), '["a","co"]')
+})
+
+// Fictional people covering each way dates can be recorded.
+async function openDated(options) {
+  const app = await open(false, options)
+  app.run(`Object.assign(D.people, Object.fromEntries(Object.entries({
+    wren: { name: 'Wren Fiction', dates: 'Private', story: 'Wren collects thimbles.', source: 'Family account' },
+    moss: { name: 'Moss Fiction', dates: 'Private', story: 'Moss paints kites.' },
+    dell: { name: 'Dell Fiction', dates: 'Private', died: '2001', story: 'Dell kept beehives.' },
+    fern: { name: 'Fern Fiction', dates: 'm. 1929', story: 'Fern sold lanterns.' },
+    ash: { name: 'Ash Fiction', dates: 'c. 1700', born: '1711', died: '1780' },
+  }).map(([id, p]) => [id, { born: '', died: '', place: '', refs: [], parents: [null, null], grade: 'Family', ...p }])))
+  apply({ ...empty(), people: { wren: { born: '1987', dates: '', place: 'Lanternfen' } } })`)
+  return app
+}
+
+// Every view that lists people or their dates.
+function dated(app) {
+  const out = peopleViews(app)
+  for (const id of ['wren', 'moss', 'dell', 'fern', 'ash']) {
+    for (const tab of ['Overview', 'Timeline']) {
+      app.run(`dismiss();openView('person','${id}','${tab}')`)
+      out[id + ' ' + tab] = app.nodes.panel.innerHTML
+    }
+  }
+  app.run('dismiss()')
+  return out
+}
+function peopleViews({ run, nodes }) {
+  const out = {}
+  for (const mode of ['tree', 'graph', 'pedigree', 'fan']) {
+    run(`page='Tree';mode='${mode}';chosen='moss';chart()`)
+    out[mode] = nodes.main.innerHTML
+  }
+  run(`go('People')`)
+  out.People = nodes.list.innerHTML
+  run(`researchSection='Timeline';go('Research')`)
+  out.Research = nodes.regBody.innerHTML
+  run(`$('query').value='fiction';searchHits()`)
+  out.search = nodes.hits.innerHTML
+  out.options = run('personOptions()')
+  run(`openView('newRecord')`)
+  out.recordLinks = nodes.panel.innerHTML
+  run('dismiss()')
+  return out
+}
+
+test('Born and died fill in for empty or Private dates, and Private is never shown as a date', async () => {
+  const app = await openDated()
+  const date = id => app.run(`dates(shown('${id}'))`)
+  assert.equal(date('wren'), '1987')
+  assert.equal(date('moss'), 'Dates unknown')
+  assert.equal(date('dell'), 'd. 2001')
+  assert.equal(app.run(`dates({dates:'Private',born:'1987'})`), '1987')
+  for (const text of ['m. 1929', 'c. 1867 - 1942?', 'recorded 1799?', 'Reported in sources']) {
+    assert.equal(app.run(`dates({dates:${JSON.stringify(text)},born:'',died:''})`), text)
+  }
+  assert.equal(app.run(`dates({dates:'',born:'1711',died:'1780'})`), '1711 · d. 1780')
+  const all = dated(app)
+  for (const [name, html] of Object.entries(all)) assert.doesNotMatch(html.replaceAll('Private notes', ''), /Private/, name)
+  for (const name of ['tree', 'People', 'Research', 'search', 'options', 'recordLinks', 'wren Overview', 'wren Timeline']) assert.match(all[name], /1987/, name)
+  assert.match(all['wren Overview'], /Original research profile/)
+})
+
+test('Recorded dates stay unchanged when born or died is also set', async () => {
+  const app = await openDated()
+  assert.equal(app.run(`dates(shown('ash'))`), 'c. 1700')
+  for (const p of [
+    { dates: '1702 - 6 June 1760', born: '', died: '6 June 1760' },
+    { dates: 'c. 1702 - 10 Jan 1772', born: '', died: '10 January 1772' },
+    { dates: 'c. 1702', born: '1703', died: '' },
+  ]) assert.equal(app.run(`dates(${JSON.stringify(p)})`), p.dates)
+})
+
+test('The living details setting hides dates and stories of living people only', async () => {
+  const local = new Map()
+  const app = await openDated({ local })
+  const found = q => app.run(`peopleList('${q}').join()`)
+  const before = app.run('JSON.stringify([state,people])')
+  assert.equal(found('thimbles'), 'wren')
+  app.run(`openView('settings')`)
+  assert.match(app.nodes.panel.innerHTML, /aria-pressed="true"[^>]*data-act="living:On"/)
+
+  await app.run(`action('living:Off')`)
+  assert.match(app.nodes.panel.innerHTML, /aria-pressed="true"[^>]*data-act="living:Off"/)
+  const off = dated(app)
+  for (const [name, html] of Object.entries(off)) assert.doesNotMatch(html, /1987|thimbles|Moss paints/, name)
+  assert.match(off['wren Overview'], /Wren Fiction[\s\S]*details are hidden[\s\S]*Lanternfen/)
+  assert.match(off.People, /Wren Fiction/)
+  assert.equal(found('thimbles'), '')
+  assert.equal(found('1987'), '')
+  assert.equal(found('wren'), 'wren')
+  // People with a death date, or simply no death date recorded, are unaffected.
+  assert.match(off['dell Overview'], /d\. 2001[\s\S]*beehives/)
+  assert.match(off['fern Overview'], /m\. 1929[\s\S]*lanterns/)
+  assert.equal(found('beehives'), 'dell')
+  assert.equal(app.run('JSON.stringify([state,people])'), before)
+  app.run(`openView('edit','wren')`)
+  assert.match(app.nodes.panel.innerHTML, /value="1987"/, 'The editor keeps real values so saving cannot blank them')
+
+  const again = await openDated({ local })
+  assert.equal(again.run(`dates(shown('wren'))`), 'Dates unknown')
+  again.run(`openView('settings')`)
+  await again.run(`action('living:On')`)
+  assert.equal(again.run(`dates(shown('wren'))`), '1987')
+  assert.equal((await openDated({ local })).run('showLiving'), true)
+})
+
+test('The read-only demo has the living details setting', async () => {
+  const app = await open(true)
+  await app.run(`action('settings')`)
+  assert.match(app.nodes.panel.innerHTML, /data-act="living:On"/)
+  const before = app.nodes.main.innerHTML
+  await app.run(`action('living:Off')`)
+  assert.equal(app.run('showLiving'), false)
+  assert.equal(app.nodes.main.innerHTML, before)
+  assert.deepEqual(app.log, { writes: [], disk: 0 })
 })

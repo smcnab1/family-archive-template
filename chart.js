@@ -173,7 +173,7 @@ function chart(reset=true){
     return [first,words.join(' ')].filter(Boolean).map(t=>shorten(t,w,size));
   }
   const nodeHtml=nodes.map((n,i)=>{
-    const id=n.id,p=people[id],name=p.name||'Unnamed person',date=dates(p)||'',sel=id===active.id;
+    const id=n.id,p=shown(id),name=p.name||'Unnamed person',date=dates(p)||'',sel=id===active.id;
     const cls='node'+(sel?' sel':'')+(fan&&maybe.has(id)?' maybe':'')+(route?(route.has(id)?' onpath':' fade'):'');
     const label=name+(date?', '+date:'')+(fan&&maybe.has(id)?', proposed link':'');
     const tag='<g data-act="person:'+esc(id)+'" class="'+cls+'" tabindex="'+(sel?'0':'-1')+'" role="button" aria-label="'+esc(label)+'" style="color:var(--c'+n.branch+')"'+(fan?'':' transform="translate('+n.x+' '+n.y+')"')+'><title>'+esc(label)+'</title>';

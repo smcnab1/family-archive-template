@@ -3,6 +3,7 @@ function appearance(){
  document.documentElement.dataset.theme=dark?'dark':'light'
 }
 try{const t=localStorage.getItem('family-archive-appearance');if(['Dark','Light'].includes(t))theme=t}catch{}
+try{showLiving=localStorage.getItem('family-archive-living')!=='Off'}catch{}
 appearance();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',appearance);
 if(siteConfig.sides){side=sideFromUrl(siteConfig,location.search);showSide()}
 async function action(key){
@@ -17,6 +18,7 @@ async function action(key){
  if(a==='close')return dismiss();
  if(['person','search','settings','add','doc','legend','trace','edit','connect','newRecord','history','resolve'].includes(a))return openView(a,b);
  if(a==='theme'){theme=b;appearance();try{localStorage.setItem('family-archive-appearance',b)}catch{}return showPanel()}
+ if(a==='living'){showLiving=b!=='Off';try{localStorage.setItem('family-archive-living',b)}catch{}render(false);return showPanel()}
  if(a==='addPerson')return openView('edit','');
  if(a==='editRecord')return openView('newRecord',b);
  if(a==='linkEdit')return openView('connect',b,c);
