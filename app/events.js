@@ -31,8 +31,8 @@ async function action(key){
  if(a==='focus'){reveal([b]);chosen=b;trace=null;return go('Tree')}
  if(a==='showTrace'){reveal(vTrace);trace=vTrace;chosen=trace[0];mode='graph';return go('Tree')}
  if(a==='clearTrace'){trace=null;return chart(false)}
- if(a==='view'){const r=regRecord(b);return viewImage(regSource(r),r.title)}
- if(a==='scan'||a==='photo')return viewImage(safeMedia(people[b][a]),people[b].name);
+ if(a==='view')return viewRecord(b);
+ if(a==='scan'||a==='photo')return viewImages([{url:people[b][a],title:people[b].name}]);
  if(a.startsWith('r')&&/^r[A-Z]/.test(a))return recordAction(a,b,c);
  return manageAction(a,b)
 }

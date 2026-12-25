@@ -71,7 +71,7 @@ function views({ run, nodes }) {
 }
 
 const viewing = new Set(['home', 'page', 'settings', 'search', 'person', 'doc', 'tab', 'focus', 'trace', 'showTrace', 'clearTrace', 'chart', 'side',
-  'legend', 'close', 'back', 'theme', 'living', 'ged', 'view', 'scan', 'photo', 'rCSV', 'rClear', 'rSection'])
+  'legend', 'rGroup', 'close', 'back', 'theme', 'living', 'ged', 'view', 'scan', 'photo', 'rCSV', 'rClear', 'rSection'])
 const actions = html => [...html.matchAll(/data-act="([^":]+)/g)].map(m => m[1])
 const fields = /<form|<textarea|type="file"|id="(flag|memo|notes|status|syncStatus)"|Private notes|Save for review|Saved for review|My additions|Sync now/i
 
@@ -300,4 +300,121 @@ test('The read-only demo has the living details setting', async () => {
   assert.equal(app.run('showLiving'), false)
   assert.equal(app.nodes.main.innerHTML, before)
   assert.deepEqual(app.log, { writes: [], disk: 0 })
+})
+
+// Two library records with stored pictures, as an uploaded archive holds them.
+async function openPictures() {
+  const app = await open(false)
+  app.run(`globalThis.Image = class { set src(url) { globalThis.requested = url } }
+  D.pictures = { SAMPLE1: 'media/3.jpg', SAMPLE2: 'media/garden (1).jpg' }
+  for (const r of D.library) r.pic = r.id
+  apply(empty())`)
+  return app
+}
+
+test('A stored picture opens in the viewer instead of reporting a missing file', async () => {
+  const app = await openPictures()
+  await app.run(`action('view:SAMPLE1')`)
+  assert.equal(app.nodes.toast?.textContent, undefined)
+  assert.equal(app.nodes.viewer.open, true)
+  assert.equal(app.run('requested'), '/data/media/3.jpg')
+})
+
+test('Only uploads and stored files under /data/ can be viewed', async () => {
+  const app = await open(false)
+  const accepts = url => Boolean(app.run(`viewable(${JSON.stringify(url)})`))
+  const media = '/api/media/' + 'a'.repeat(64)
+  for (const url of ['/data/media/3.jpg', '/data/media/garden%20(1).jpg', '/data/media/M%E2%80%99s.png', media, 'data:image/png;base64,AAAA']) assert.ok(accepts(url), url)
+  for (const url of ['', null, 7, 'media/3.jpg', '/data/', '/data/../api/state', '/data/%2e%2e/api/state', '/data/media/..%2f..%2fapi', '/data//evil.test/a.jpg',
+    '/data/media%2F3.jpg', '/data/media/%zz.jpg', '/data/media/3.jpg?x=1', '/data/media/3.jpg#x', '/data/media/"onload=".jpg', '/data\\media\\3.jpg',
+    '//evil.test/data/media/3.jpg', 'https://evil.test/data/media/3.jpg', 'https://archive.example.test/data/media/3.jpg', 'javascript:alert(1)', 'data:text/html;base64,AAAA', 'data:image/svg+xml;base64,AAAA', '/api/state']) {
+    assert.ok(!accepts(url), String(url))
+  }
+  app.run(`viewImages([{url:'https://evil.test/a.jpg'}])`)
+  assert.ok(!app.nodes.viewer?.open)
+  assert.equal(app.nodes.toast.textContent, 'This file is unavailable.')
+})
+
+test('The viewer steps through the current list and stops at each end', async () => {
+  const app = await openPictures()
+  const key = key => app.nodes.viewer.onkeydown({ key, target: {}, preventDefault() {}, stopPropagation() {} })
+  const title = () => app.nodes.imageTitle.innerHTML
+  app.run(`register.group='images';register.order='year';go('Records')`)
+  assert.match(app.nodes.regMatches.innerHTML, /data-act="view:SAMPLE1"[\s\S]*data-act="doc:SAMPLE1"[\s\S]*data-act="view:SAMPLE2"/)
+  await app.run(`action('view:SAMPLE1')`)
+  assert.match(title(), /Lanternfen welcome register[\s\S]*1 of 2/)
+  key('ArrowLeft')
+  assert.match(title(), /1 of 2/)
+  key('ArrowRight')
+  assert.match(title(), /Wispbarrow garden notebook[\s\S]*2 of 2/)
+  assert.equal(app.run('requested'), '/data/media/garden%20(1).jpg')
+  key('ArrowRight')
+  assert.match(title(), /2 of 2/)
+  // A filter narrows the list, and one image needs no previous or next.
+  app.run(`$('viewer').close();register.q='EX-001'`)
+  await app.run(`action('view:SAMPLE1')`)
+  assert.doesNotMatch(app.nodes.viewer.innerHTML, /data-step/)
+})
+
+test('Certainty follows the reviewed level, then the tentative flag, then the wording', async () => {
+  const app = await open(false)
+  const link = e => app.run(`linkCertainty(${JSON.stringify(e)})`)
+  for (const [assessment, level] of [['Confirmed.', 'Confirmed'], ['Probable — two entries agree', 'Probable'], ['Probable within proposed branch', 'Probable'], ['Possible.', 'Tentative'],
+    ['Possible sibling', 'Tentative'], ['Candidate.', 'Tentative'], ['Tentative — one entry', 'Tentative'], ['Weak lead.', 'Tentative'], ['Named in parish entry', 'Tentative'], ['Not confirmed', 'Tentative'], ['', 'Tentative'], [undefined, 'Tentative']]) {
+    assert.equal(link({ tentative: true, assessment }), level, assessment)
+    assert.equal(link({ tentative: false, assessment }), 'Confirmed', assessment)
+  }
+  assert.equal(link({ tentative: true, assessment: 'Confirmed.', certainty: 'Tentative' }), 'Tentative')
+  assert.equal(link({ tentative: true, assessment: 'Possible.', certainty: 'Nonsense' }), 'Tentative')
+  for (const [grade, level] of [['Confirmed', 'Confirmed'], ['Family', 'Confirmed'], ['Probable', 'Probable'], ...['Possible', 'Related lead', 'Candidate', 'Lead', 'Parents named', 'Weak lead', 'Disputed', 'Granddaughter recorded', 'Personal', undefined].map(g => [g, 'Tentative'])]) {
+    assert.equal(app.run(`personCertainty(${JSON.stringify({ grade })})`), level, grade)
+  }
+})
+
+test('Every parent and sibling link shows its certainty in the tree, graph and profile', async () => {
+  const app = await open(false)
+  app.run(`D.relationships[0].tentative=true;D.relationships[0].assessment='Probable — made up'
+  D.relationships.push({type:'sibling',from:'g',to:'reed',assessment:'Possible sibling',tentative:true,refs:[]})
+  D.people.kit={name:'Kit Example',parents:['a','co'],refs:[],grade:'Weak lead'}
+  apply(empty())`)
+  const links = app.run(`edges.filter(e=>['parent','sibling'].includes(e.type)).length`)
+  for (const mode of ['tree', 'graph']) {
+    app.run(`mode='${mode}';chart()`)
+    const marks = [...app.nodes.main.innerHTML.matchAll(/class="mark (\w+)"/g)].map(m => m[1])
+    assert.equal(marks.length, links, mode)
+    assert.equal(marks.filter(m => m === 'probable').length, 1, mode)
+    assert.equal(marks.filter(m => m === 'tentative').length, 3, mode)
+  }
+  const family = id => { app.run(`dismiss();openView('person','${id}','Family')`); return app.nodes.panel.innerHTML }
+  assert.match(family('s'), /Parent<\/strong><span class="cert probable">/)
+  assert.match(family('reed'), /Sibling<\/strong><span class="cert tentative">/)
+  // Kit's own parent links are unreviewed, so the inferred sibling is tentative too.
+  assert.match(family('s'), /Shared parent[\s\S]*Sibling<\/strong><span class="cert tentative">[\s\S]*Kit Example/)
+  app.run(`dismiss();openView('person','kit')`)
+  assert.match(app.nodes.panel.innerHTML, /cert tentative[\s\S]*Assessed as: Weak lead/)
+})
+
+test('A profile lists the source records and edits behind its certainty', async () => {
+  const app = await open(false)
+  app.run(`change({...empty(),people:{a:{born:'1975',story:'Secret text'}},links:{'parent~a~g':{...edges.find(e=>e.from==='a'&&e.to==='g'),certainty:'Probable',tentative:true,assessment:'Rechecked'}}},'Edit');openView('person','a')`)
+  const html = app.nodes.panel.innerHTML
+  assert.match(html, /Source records \(1\)[\s\S]*data-act="doc:SAMPLE1"/)
+  assert.match(html, /Edits in this archive \(2\)[\s\S]*Profile edited[\s\S]*Born, Biography[\s\S]*Link edited: parent, Mera Example[\s\S]*cert probable[\s\S]*Rechecked/)
+  assert.throws(() => app.run(`compose({...copy(state),links:{'parent~a~g':{...state.links['parent~a~g'],certainty:'Sure'}}})`), /Invalid family link/)
+})
+
+test('Each relationship type is named from both sides and can be reviewed', async () => {
+  const app = await open(false)
+  for (const [type, there, back] of [['parent', 'Parent', 'Child'], ['partner', 'Partner', 'Partner'], ['sibling', 'Sibling', 'Sibling'], ['granddaughter', 'Granddaughter', 'Grandparent'],
+    ['grandchild', 'Grandchild', 'Grandparent'], ['grandson', 'Grandson', 'Grandparent'], ['nephew', 'Nephew', 'Uncle or aunt'], ['stepson', 'Stepson', 'Step-parent'], ['cousin', 'Relative (cousin)', 'Relative (cousin)']]) {
+    const e = JSON.stringify({ type, from: 'x', to: 'y' })
+    assert.equal(app.run(`relation(${e},'x')`), there)
+    assert.equal(app.run(`relation(${e},'y')`), back)
+  }
+  app.run(`dismiss();openView('person','s','Family')`)
+  assert.match(app.nodes.panel.innerHTML, /Granddaughter<\/strong>[\s\S]*Mera Example/)
+  app.run(`D.relationships.push({type:'nephew',from:'g',to:'co',assessment:'Possible.',tentative:true,refs:[]});apply(empty())
+  var save;submit=fn=>{save=fn};linkEditor('g',String(edges.findIndex(e=>e.type==='nephew')))`)
+  app.run(`save(new Map([['confidence','probable'],['assessment','Two entries agree'],['refs','']]))`)
+  assert.equal(app.run(`linkCertainty(edges.find(e=>e.type==='nephew'))`), 'Probable')
 })

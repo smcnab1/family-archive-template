@@ -11,7 +11,7 @@ class Element {
  get clientWidth(){return W}
  get clientHeight(){return H}
  getBoundingClientRect(){return {top:0,left:0}}
- querySelectorAll(cls){return this.children}
+ querySelectorAll(cls){return this.id==='viewer'?[]:this.children}
  querySelector(){return this.child??=new Element()}
  getContext(){return {measureText:s=>({width:s.length*7.8})}}
  set innerHTML(s){this.html=s;
@@ -19,7 +19,7 @@ class Element {
    for(const [,id] of s.matchAll(/ id="([^"]+)"/g))new Element(id);
    for(const m of s.matchAll(/<g data-act="person:([^"]+)"/g)){const e=new Element();e.key=m[1];map.chart.children.push(e)}
   }
-  if(this.id==='viewer'){new Element('reading');this.children=[new Element(),new Element(),new Element()];this.children.forEach((v,i)=>v.dataset={camera:['minus','fit','plus'][i]})}
+  for(const [,id] of s.matchAll(/ id="([^"]+)"/g))if(this.id!=='main')new Element(id);
  }
  set outerHTML(s){new Element('sheet');new Element('picture')}
  showModal(){this.open=true}
@@ -78,7 +78,7 @@ eval(model+'\n'+layoutJs+'\n'+sidesJs+'\n'+chartJs+'\n'+`
    chart();assert.deepEqual(new Set(map.chart.children.map(n=>n.key)),new Set(side==='paternal'?['s','a','g','lumen']:['s','co','reed','ivar']));
  }
  side='both';console.log('Side filter passed in every chart');
- viewImage('data:image/png;base64,AAAA','Viewer test');assert.ok(viewer.open && readerCamera.state.z>0);viewer.close();assert.ok(!viewer.open && !readerCamera);
+ viewImages([{url:'data:image/png;base64,AAAA',title:'Viewer test'}]);assert.ok(viewer.open && readerCamera.state.z>0);viewer.close();assert.ok(!viewer.open && !readerCamera);
  D={...D0,people:{},relationships:[],library:[]};apply(empty());chart();
  assert.match(main.html,/Import a GEDCOM/);
  console.log('Viewer initialisation, disposal and empty archive passed');

@@ -12,7 +12,7 @@ Family Archive Template is a private family tree and research archive that you h
 | --- | --- |
 | Tree, Graph, Pedigree and Fan | Move around the family, zoom, and trace the connection between two people. |
 | People | Search and open each person's profile, dates, places and story, and edit them. |
-| Records | Keep research records and evidence, filter them, and export them as CSV. |
+| Records | Keep research records and evidence, browse their images full screen, filter them, and export them as CSV. |
 | Research | Read research notes and sources. You can hide this section in the config. |
 | Archive settings | Show or hide living people's dates and biographies in this browser, download a private backup, see version history, export GEDCOM, and import a GEDCOM or backup. |
 
@@ -112,6 +112,12 @@ Edit [family.config.json](family.config.json) and run `npm run build` again.
 | `features.research` | Shows or hides the Research section. |
 
 Cloudflare settings, including the database ID and the Access values, go in `wrangler.jsonc`, which Git ignores. Keep the placeholders in `wrangler.example.jsonc` as they are.
+
+### Certainty
+
+Every parent and sibling link shows **Confirmed**, **Probable** or **Tentative**. The level comes from the link's optional `certainty` field, which the relationship editor sets. Without it, a link with `tentative: false`, or an `assessment` that starts with "Confirmed", is Confirmed; one that starts with "Probable" is Probable; anything else is Tentative. A person's `grade` is read the same way, and a family account counts as Confirmed.
+
+A link's `type` describes the person in `to`. For example, a `nephew` link from A to B means B is A's nephew.
 
 ### Family sides
 

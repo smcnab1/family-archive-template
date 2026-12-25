@@ -1,5 +1,29 @@
 // One camera for all tree modes and the document reader.
 let familyCamera=null, readerCamera=null, lastView=null;
+// Where each parent and sibling link shows its certainty. Coordinates match layout().
+function linkMarks(mode,nodes,edges,widthOf){
+  const by=new Map(nodes.map(n=>[n.id,n])),used=[],marks=[];
+  const free=(x,y,w)=>!used.some(b=>Math.abs(x-b.x)<(w+b.w)/2+2&&Math.abs(y-b.y)<18);
+  const parents=edges.filter(e=>e.type==='parent');
+  for(const e of [...parents,...edges.filter(e=>e.type==='sibling')]){
+    const a=by.get(e.from),b=by.get(e.to),level=linkCertainty(e),w=mode==='graph'?22:widthOf(level,11)+14;
+    let spots;
+    if(mode==='graph'){
+      const p=e.d.match(/-?[\d.]+/g).map(Number),end=p.slice(-2),bend=p.length===6?p.slice(2,4):[(p[0]+end[0])/2,(p[1]+end[1])/2];
+      spots=[.5,.4,.6,.32,.68].map(t=>[0,1].map(i=>p[i]*(1-t)**2+2*bend[i]*t*(1-t)+end[i]*t*t));
+    }else if(mode==='pedigree')spots=[[b.x-104+w/2,b.y-38]];
+    else if(e.type==='parent'){
+      // Siblings share the lines to their parents, so the marks sit by the child: left parent on the left.
+      const row=parents.filter(x=>x.from===e.from).sort((x,y)=>by.get(x.to).x-by.get(y.to).x);
+      spots=[[a.x+(row.length>1&&row[0]===e?-1:1)*(w/2+5),a.y-49]];
+    }else if(a.y!==b.y)spots=[[(a.x+b.x)/2,(a.y+b.y)/2]];
+    else spots=Math.abs(a.x-b.x)<=215?[[(a.x+b.x)/2,a.y+38]]:[[b.x-Math.sign(b.x-a.x)*107,a.y-56]];
+    let [x,y]=spots.find(([x,y])=>free(x,y,w))||spots[0];
+    if(mode!=='graph')while(!free(x,y,w))y-=18;
+    used.push({x,y,w});marks.push({e,x,y,w,level});
+  }
+  return marks;
+}
 function chartStop(){familyCamera?.stop();familyCamera=null}
 // The band of the chart left clear by the overlays along its top and bottom edges.
 function clearBand(rects,height){
@@ -43,7 +67,7 @@ function archiveCamera(svg, world, bounds, initial, draw, photo=false, overlays=
     const first=!width;
     width=svg.clientWidth;height=svg.clientHeight;
     if(!width||!height)return;
-    if(photo){middle=height/2;room=height-(height<415?122:162)}
+    if(photo){room=height-(height<415?76:100);middle=room/2+4} // Clear of the controls along the bottom.
     else{
       const y=svg.getBoundingClientRect().top;
       const {top,bottom}=clearBand([...overlays].map(el=>{const r=el.getBoundingClientRect();return {top:r.top-y,bottom:r.bottom-y}}),height);
@@ -138,22 +162,23 @@ function chart(reset=true){
   const result=layout(mode,sidePeople(people,side,edges),edges,chosen),nodes=result.nodes;
   const by=new Map(nodes.map(n=>[n.id,n])),active=by.get(chosen)||nodes[0];
   const route=trace?.length?new Set(trace):null;
-  const near=new Set([chosen]),maybe=new Set();
+  const near=new Set([chosen]),maybe=new Map();
   const edgeHtml=result.edges.map(e=>{
     const {from,to}=e;
     const hot=from===chosen||to===chosen;
     if(hot){near.add(from);near.add(to)}
     const onpath=route?.has(from)&&route.has(to)&&Math.abs(trace.indexOf(from)-trace.indexOf(to))===1;
-    if(e.tentative!==false)maybe.add(to);
-    const label=people[from].name+' · '+e.type+' · '+people[to].name+' · '+e.assessment;
-    return {weight:onpath?2:hot?1:0,html:'<path aria-hidden="true" vector-effect="non-scaling-stroke" class="tie'+(e.tentative!==false?' maybe':'')+(hot?' hot':'')+(onpath?' route':route?' fade':'')+'" d="'+e.d+'"><title>'+esc(label)+'</title></path>'};
+    const level=linkCertainty(e),unsure=level!=='Confirmed';
+    if(unsure)maybe.set(to,level);
+    const label=people[to].name+' is '+relation(e,from).toLowerCase()+' of '+people[from].name+'. '+level+'. '+e.assessment;
+    return {weight:onpath?2:hot?1:0,html:'<path aria-hidden="true" vector-effect="non-scaling-stroke" class="tie'+(unsure?' maybe '+level.toLowerCase():'')+(hot?' hot':'')+(onpath?' route':route?' fade':'')+'" d="'+e.d+'"><title>'+esc(label)+'</title></path>'};
   });
   const labels={tree:'Tree',graph:'Graph',pedigree:'Pedigree',fan:'Fan'};
   const toggles=Object.entries(labels).map(([id,label])=>'<button type="button" data-act="chart:mode:'+id+'" aria-pressed="'+(mode===id)+'">'+icon(id)+label+'</button>').join('');
   const sides=siteConfig.sides&&{paternal:siteConfig.sides.paternal.label,maternal:siteConfig.sides.maternal.label,both:'Both'};
   const tool=(id,label)=>btn('chart:'+id,icon(id),'icon',label);
   const controls='<div class="float switcher" role="group" aria-label="Tree view">'+toggles+'</div>'+
-    '<div class="float legend">'+btn('legend',icon('info')+'<span class="sample" aria-hidden="true"></span><span class="extra">Proposed links</span>','','Relationship key')+'</div>'+
+    '<div class="float legend">'+btn('legend',icon('info')+'<span class="sample" aria-hidden="true"></span><span class="extra">Certainty key</span>','','Certainty key')+'</div>'+
     '<div class="float trace">'+(route?btn('clearTrace',icon('close')+'<span class="extra">Clear path</span>','','Clear highlighted path'):btn('trace',icon('trace')+'<span class="extra">Trace connection</span>','','Trace a connection'))+'</div>'+
     '<div class="float zoom" role="group" aria-label="View controls">'+tool('target','Centre on selection')+'<span class="divider"></span>'+tool('minus','Zoom out')+'<output aria-live="off" id="scale"></output>'+tool('plus','Zoom in')+tool('fit','Fit all visible people')+'</div>';
   const sideSwitch=sides?'<div class="float sides" role="group" aria-label="Family side">'+Object.entries(sides).map(([id,label])=>'<button type="button" data-act="side:'+id+'" aria-pressed="'+(side===id)+'">'+esc(label)+'</button>').join('')+'</div>':'';
@@ -175,7 +200,7 @@ function chart(reset=true){
   const nodeHtml=nodes.map((n,i)=>{
     const id=n.id,p=shown(id),name=p.name||'Unnamed person',date=dates(p)||'',sel=id===active.id;
     const cls='node'+(sel?' sel':'')+(fan&&maybe.has(id)?' maybe':'')+(route?(route.has(id)?' onpath':' fade'):'');
-    const label=name+(date?', '+date:'')+(fan&&maybe.has(id)?', proposed link':'');
+    const label=name+(date?', '+date:'')+(fan&&maybe.has(id)?', '+maybe.get(id).toLowerCase()+' link':'');
     const tag='<g data-act="person:'+esc(id)+'" class="'+cls+'" tabindex="'+(sel?'0':'-1')+'" role="button" aria-label="'+esc(label)+'" style="color:var(--c'+n.branch+')"'+(fan?'':' transform="translate('+n.x+' '+n.y+')"')+'><title>'+esc(label)+'</title>';
     if(fan){
       const lines=nameLines(name,n.labelWidth,14);
@@ -196,7 +221,14 @@ function chart(reset=true){
       lines.map((l,j)=>'<text x="-32" y="'+(j*17-(lines.length-1)*9+(date?-5:5))+'">'+esc(l)+'</text>').join('')+
       (date?'<text x="-32" class="small" y="'+(lines.length===1?16:24)+'">'+esc(shorten(date,117,13))+'</text>':'')+'</g>';
   }).join('');
-  $('main').innerHTML='<section class="canvas '+mode+'" aria-label="'+labels[mode]+' view"><svg id="chart" role="group" tabindex="0" aria-label="'+labels[mode]+', '+nodes.length+' people. Arrow keys pan. Tab to a person, move between people with arrows and press Enter to open. Plus and minus zoom, zero fits."><g id="world">'+(fan?'':edgeHtml.sort((a,b)=>a.weight-b.weight).map(x=>x.html).join(''))+nodeHtml+'</g></svg>'+controls+(siteConfig.intro?'<p class="float archive-intro">'+esc(siteConfig.intro)+'</p>':'')+'</section>'+sideSwitch;
+  const marks=fan?[]:linkMarks(mode,nodes,result.edges,widthOf);
+  const markHtml=marks.map(({e,x,y,w,level})=>{
+    const wide=widthOf(level,11)+14,off=route&&!(route.has(e.from)&&route.has(e.to));
+    return '<g aria-hidden="true" class="mark '+level.toLowerCase()+(off?' fade':'')+'" transform="translate('+x+' '+y+')"><g>'+
+      (graph?'<g class="short"><circle r="9"/><text y="4.5" text-anchor="middle">'+{Confirmed:'✓',Probable:'≈',Tentative:'?'}[level]+'</text></g>':'')+
+      '<g class="long"><rect x="'+(-wide/2)+'" y="-8.5" width="'+wide+'" height="17" rx="8.5"/><text y="4" text-anchor="middle">'+level+'</text></g></g></g>';
+  }).join('');
+  $('main').innerHTML='<section class="canvas '+mode+'" aria-label="'+labels[mode]+' view"><svg id="chart" role="group" tabindex="0" aria-label="'+labels[mode]+', '+nodes.length+' people. Arrow keys pan. Tab to a person, move between people with arrows and press Enter to open. Plus and minus zoom, zero fits."><g id="world">'+(fan?'':edgeHtml.sort((a,b)=>a.weight-b.weight).map(x=>x.html).join(''))+nodeHtml+markHtml+'</g></svg>'+controls+(siteConfig.intro?'<p class="float archive-intro">'+esc(siteConfig.intro)+'</p>':'')+'</section>'+sideSwitch;
   const svg=$('chart'),scale=$('scale'),els=[...svg.querySelectorAll('.node')];
   const labelsByPriority=graph?nodes.map((n,i)=>({n,text:els[i].querySelector('.caption'),initial:els[i].querySelector('.initial'),rank:n===active?-20:route?.has(n.id)?-10:near.has(n.id)?-6:n.branch===0?-2:n.depth})).sort((a,b)=>a.rank-b.rank):[];
   let lastZ=0;
@@ -204,13 +236,16 @@ function chart(reset=true){
     if(!graph||Math.abs(z-lastZ)<.001)return;
     lastZ=z;
     const used=[],size=Math.max(.85,.95/z),h=20*size;
+    $('world').setAttribute('class',z<1?'far':'near');
+    $('world').setAttribute('style','--mark:'+Math.min(2,size));
     for(const {n,text,initial} of labelsByPriority){
       if(initial)initial.style.visibility=z<.58?'hidden':'visible';
       const w=n.textWidth*size+10*size;
       text.style.display='none';
-      for(const side of [1,-1]){
+      for(const [side,clear] of [[1,true],[-1,true],[1,false],[-1,false]]){ // Keep clear of certainty marks if possible.
         const y=n.y+side*((n===active?27:22)+h*.78);
         if(used.some(b=>Math.abs(n.x-b.x)<(w+b.w)/2&&Math.abs(y-b.y)<h))continue;
+        if(clear&&marks.some(m=>Math.abs(n.x-m.x)<w/2+(z<1?11:36)*size&&Math.abs(y-m.y)<h/2+10*size))continue;
         if((n!==active||side===1)&&nodes.some(b=>b!==n&&Math.abs(n.x-b.x)<w/2+25&&Math.abs(y-b.y)<h/2+25))continue;
         used.push({x:n.x,y,w});text.style.display='';
         text.setAttribute('transform','translate(0 '+(y-n.y+5*size)+') scale('+size+')');break;
@@ -260,27 +295,64 @@ function chart(reset=true){
   },false,$('main').querySelectorAll('.float'),graph?48:20); // Graph captions reach past the layout bounds.
   familyCamera.selected=active;
 }
-function viewImage(url,title){
-  if(!safeMedia(url))return tell('This file is unavailable.');
-  const dlg=$('viewer');
-  readerCamera?.stop();
-  dlg.innerHTML='<button type="button" autofocus class="icon close" aria-label="Close image">'+icon('close')+'</button>'+
-    '<div id="reading" class="loading" role="status">Opening document…</div>'+
-    '<div id="imageTools" class="float" role="group" aria-label="Document controls">'+
-    [['minus','Zoom out'],['fit','Fit document'],['plus','Zoom in']].map(([cmd,label])=>'<button type="button" class="icon" data-camera="'+cmd+'" aria-label="'+label+'">'+icon(cmd)+'</button>').join('')+
-    '<a download href="'+esc(url)+'" aria-label="Download original" class="icon">'+icon('save')+'</a></div>';
-  dlg.setAttribute('aria-label',title||'Document viewer');
+// Shows a list of {url,title,note} full screen, starting at one of them.
+function viewImages(list,start=0){
+  if(!viewable(list[start]?.url))return tell('This file is unavailable.');
+  const first=list[start];
+  list=list.filter(item=>viewable(item.url));
+  const dlg=$('viewer'),many=list.length>1;
+  let at=list.indexOf(first),fitted=true;
+  const step=(by,label)=>'<button type="button" class="icon step '+(by<0?'previous':'following')+'" data-step="'+by+'" aria-label="'+label+'">'+icon(by<0?'back':'next')+'</button>';
+  dlg.innerHTML='<div class="viewerTop"><p id="imageTitle" aria-live="polite"></p><button type="button" autofocus class="icon close" aria-label="Close image">'+icon('close')+'</button></div>'+
+    '<div id="stage"></div>'+(many?step(-1,'Previous image')+step(1,'Next image'):'')+
+    '<div id="imageTools" class="float" role="group" aria-label="Image controls">'+
+    [['minus','Zoom out'],['fit','Fit to screen'],['plus','Zoom in']].map(([cmd,label])=>'<button type="button" class="icon" data-camera="'+cmd+'" aria-label="'+label+'">'+icon(cmd)+'</button>').join('')+
+    '<a download id="original" aria-label="Download original" class="icon">'+icon('save')+'</a></div>';
+  function show(i){
+    if(!list[i])return;
+    at=i;fitted=true;readerCamera?.stop();readerCamera=null;
+    const {url,title,note}=list[i],name=title||'Archive image';
+    $('imageTitle').innerHTML='<strong>'+esc(name)+'</strong><small>'+esc([many&&(i+1)+' of '+list.length,note].filter(Boolean).join(', '))+'</small>';
+    dlg.setAttribute('aria-label',name);
+    $('original').setAttribute('href',url);
+    // aria-disabled keeps focus on the button, so the arrow keys still reach the viewer.
+    for(const b of dlg.querySelectorAll('[data-step]'))b.setAttribute('aria-disabled',String(!list[i+Number(b.dataset.step)]));
+    $('stage').innerHTML='<div id="reading" class="loading" role="status">Opening image…</div>';
+    const loading=$('reading'),img=new Image();
+    img.onerror=()=>{if(loading.isConnected)loading.textContent='This file cannot be previewed. Use the download button to save the original.'};
+    img.onload=()=>{
+      if(!loading.isConnected||!dlg.open)return;
+      const w=img.naturalWidth,h=img.naturalHeight;
+      loading.outerHTML='<svg id="picture" role="img" tabindex="0" aria-label="'+esc(name)+'. Plus and minus zoom, zero fits. Arrow keys move around a zoomed image."><g id="sheet"><image href="'+esc(url)+'" width="'+w+'" height="'+h+'"/></g></svg>';
+      readerCamera=archiveCamera($('picture'),$('sheet'),{x:0,y:0,width:w,height:h},()=>null,({z,fit})=>{fitted=z<=fit*1.02},true);
+      swipe($('picture'));
+    };
+    img.src=url;
+  }
+  // A one-finger sideways flick changes image, unless the image is zoomed in.
+  function swipe(svg){
+    let from=null;
+    svg.addEventListener('pointerdown',e=>{from=e.pointerType!=='mouse'&&!from&&fitted?{id:e.pointerId,x:e.clientX,y:e.clientY}:null});
+    svg.addEventListener('pointercancel',()=>{from=null});
+    svg.addEventListener('pointerup',e=>{
+      if(from?.id!==e.pointerId)return;
+      const x=e.clientX-from.x,y=e.clientY-from.y;from=null;
+      if(!fitted)return;
+      const next=at+(x<0?1:-1);
+      if(Math.abs(x)>50&&Math.abs(x)>Math.abs(y)*1.5&&list[next])show(next);
+      else if(Math.hypot(x,y)>5)readerCamera?.action('fit');
+    });
+  }
+  for(const b of dlg.querySelectorAll('[data-camera]'))b.onclick=()=>readerCamera?.action(b.dataset.camera);
+  for(const b of dlg.querySelectorAll('[data-step]'))b.onclick=()=>show(at+Number(b.dataset.step));
   dlg.querySelector('button.close').onclick=()=>dlg.close();
+  dlg.onkeydown=e=>{
+    if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey)return;
+    const by={ArrowLeft:-1,ArrowRight:1}[e.key],cmd={'+':'plus','=':'plus','-':'minus','0':'fit'}[e.key];
+    if(by&&fitted){e.preventDefault();e.stopPropagation();show(at+by)}
+    else if(cmd&&e.target.id!=='picture'){e.preventDefault();readerCamera?.action(cmd)}
+  };
   dlg.onclose=()=>{readerCamera?.stop();readerCamera=null;dlg.replaceChildren()};
   if(!dlg.open)dlg.showModal();
-  const loading=$('reading'),img=new Image();
-  img.onerror=()=>{if(loading.isConnected)loading.textContent='This file cannot be previewed. Use the download button to save the original.'};
-  img.onload=()=>{
-    if(!loading.isConnected||!dlg.open)return;
-    const w=img.naturalWidth,h=img.naturalHeight;
-    loading.outerHTML='<svg id="picture" role="img" tabindex="0" aria-label="'+esc(title||'Archive image')+'. Arrow keys pan, plus and minus zoom, zero fits."><g id="sheet"><image href="'+esc(url)+'" width="'+w+'" height="'+h+'"/></g></svg>';
-    readerCamera=archiveCamera($('picture'),$('sheet'),{x:0,y:0,width:w,height:h},()=>null,()=>{},true);
-    for(const button of dlg.querySelectorAll('[data-camera]'))button.onclick=()=>readerCamera?.action(button.dataset.camera);
-  };
-  img.src=url;
+  show(at);
 }

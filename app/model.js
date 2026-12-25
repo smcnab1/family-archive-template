@@ -8,6 +8,25 @@ const normal=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').to
 const safeId=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!(x in Object.prototype)&&!['prototype'].includes(x);
 const validMedia=s=>typeof s==='string'&&(/^\/api\/media\/[a-f0-9]{64}$/.test(s)||/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/]+=*$/.test(s));
 const safeMedia=s=>validMedia(s)?s:'';
+const archiveFile=path=>{if(!path||typeof path!=='string'||path.includes('..')||!/^([\w-]+\/)*[\w ()\-.,’]+$/.test(path))return '';return '/data/'+path.split('/').map(encodeURIComponent).join('/')};
+// Uploads, plus stored files whose address is exactly what archiveFile would build.
+function viewable(url){
+ if(safeMedia(url))return url;
+ try{return url.startsWith('/data/')&&archiveFile(decodeURIComponent(url.slice(6)))===url?url:''}catch{return ''}
+}
+// A link's type describes the person it points to. The second name describes the person it comes from.
+const kinship={parent:['Parent','Child'],sibling:['Sibling','Sibling'],partner:['Partner','Partner'],
+ grandchild:['Grandchild','Grandparent'],granddaughter:['Granddaughter','Grandparent'],grandson:['Grandson','Grandparent'],
+ nephew:['Nephew','Uncle or aunt'],niece:['Niece','Uncle or aunt'],
+ stepchild:['Stepchild','Step-parent'],stepson:['Stepson','Step-parent'],stepdaughter:['Stepdaughter','Step-parent']};
+const relation=(e,k)=>Object.hasOwn(kinship,e.type)?kinship[e.type][e.from===k?0:1]:'Relative ('+e.type+')';
+const levels=['Confirmed','Probable','Tentative'];
+const wording=text=>/^confirmed\b/i.test(text)?'Confirmed':/^probable\b/i.test(text)?'Probable':'Tentative';
+// Links reviewed in the editor carry a certainty. Older links are read from the tentative flag, then the assessment.
+const linkCertainty=e=>levels.includes(e.certainty)?e.certainty:e.tentative===false?'Confirmed':wording(String(e.assessment??'').trim());
+// Family accounts count as confirmed, as they do for links.
+const personCertainty=p=>/^family\b/i.test(p.grade??'')?'Confirmed':wording(String(p.grade??'').trim());
+const weakest=(...list)=>levels[Math.max(...list.map(v=>levels.indexOf(v)))];
 const empty=()=>({people:{},links:{},memo:{},records:{},imports:{}});
 const urlOK=s=>typeof s==='string'&&/^https?:\/\//i.test(s);
 const external=(url,title)=>urlOK(url)?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+'</a>':'';
@@ -48,7 +67,7 @@ function compose(s){
  }
  links.push(...D.relationships.filter(e=>e.type!=='parent'));
  for(const [key,e] of Object.entries(s.links)){
-  if(!e||!safeId(e.from)||!safeId(e.to)||e.from===e.to||!pp[e.from]||!pp[e.to]||!['sibling','partner','parent','granddaughter'].includes(e.type)||key!==linkKey(e)||typeof e.tentative!=='boolean'||typeof e.assessment!=='string'||!Array.isArray(e.refs)||!e.refs.every(safeId))throw Error('Invalid family link.');
+  if(!e||!safeId(e.from)||!safeId(e.to)||e.from===e.to||!pp[e.from]||!pp[e.to]||!Object.hasOwn(kinship,e.type)||key!==linkKey(e)||typeof e.tentative!=='boolean'||(e.certainty!==undefined&&!levels.includes(e.certainty))||typeof e.assessment!=='string'||!Array.isArray(e.refs)||!e.refs.every(safeId))throw Error('Invalid family link.');
   const i=links.findIndex(v=>linkKey(v)===key);if(i>=0)links.splice(i,1);
   if(!e.hidden&&(e.type!=='parent'||pp[e.from].parents.includes(e.to)))links.push(e)
  }
@@ -77,7 +96,7 @@ function findPath(start,end,all=true){
  for(const k of queue){
   if(k===end){let ids=[];for(let t=end;t;t=visited.get(t))ids.unshift(t);return ids}
   for(const e of edges){
-   if(!all&&e.tentative)continue;
+   if(!all&&linkCertainty(e)!=='Confirmed')continue;
    let id=e.from===k?e.to:e.to===k?e.from:null;
    if(id&&!visited.has(id)){visited.set(id,k);queue.push(id)}
   }
