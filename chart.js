@@ -135,7 +135,7 @@ function chart(reset=true){
     return;
   }
   const graph=mode==='graph',fan=mode==='fan',tree=mode==='tree';
-  const result=layout(mode,sidePeople(people,side),edges,chosen),nodes=result.nodes;
+  const result=layout(mode,sidePeople(people,side,edges),edges,chosen),nodes=result.nodes;
   const by=new Map(nodes.map(n=>[n.id,n])),active=by.get(chosen)||nodes[0];
   const route=trace?.length?new Set(trace):null;
   const near=new Set([chosen]),maybe=new Set();
