@@ -155,11 +155,11 @@
     },
     {
       "type": "granddaughter",
-      "to": "s",
+      "to": "g",
       "tentative": false,
       "refs": [],
       "assessment": "Fictional family relationship.",
-      "from": "g"
+      "from": "s"
     }
   ],
   "library": [

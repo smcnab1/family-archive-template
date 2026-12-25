@@ -412,7 +412,7 @@ test('Each relationship type is named from both sides and can be reviewed', asyn
     assert.equal(app.run(`relation(${e},'y')`), back)
   }
   app.run(`dismiss();openView('person','s','Family')`)
-  assert.match(app.nodes.panel.innerHTML, /Grandparent<\/strong>[\s\S]*Mera Example/)
+  assert.match(app.nodes.panel.innerHTML, /Granddaughter<\/strong>[\s\S]*Mera Example/)
   app.run(`D.relationships.push({type:'nephew',from:'g',to:'co',assessment:'Possible.',tentative:true,refs:[]});apply(empty())
   var save;submit=fn=>{save=fn};linkEditor('g',String(edges.findIndex(e=>e.type==='nephew')))`)
   app.run(`save(new Map([['confidence','probable'],['assessment','Two entries agree'],['refs','']]))`)
